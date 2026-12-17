@@ -23,7 +23,7 @@ partial class Graveyard {
         if(MessageBox.Show(this,"Hide this picture from the gallery? You can show it again in Settings.","Hide picture",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         visible.Remove(s);db.Hidden.Add(s.FileName);db.Save();Dismiss();Toast("Picture hidden");
     }
-    void ShowShot(Shot s){
+    void ShowShot(Shot s,bool showWindows=false){
         if(current!=null)db.Save();
         current=s;choosingAlbum=false;
         int n=results.IndexOf(s);
@@ -66,14 +66,24 @@ partial class Graveyard {
         note.LostKeyboardFocus+=delegate{Guard(db.Save);};
         list.Children.Add(Txt("Notes",14,White,true));
         list.Children.Add(At(Field(note),0,7,0,14));
-        var copy=Tool("\uE8C8",()=>Copy(s.Text),"Copy all text");copy.IsEnabled=!String.IsNullOrWhiteSpace(s.Text);
+        bool useEnhanced=s.HasEnhancedText&&!showWindows;
+        string recognized=useEnhanced?s.EnhancedText:s.Text;
+        var copy=Tool("\uE8C8",()=>Copy(recognized),"Copy all text");copy.IsEnabled=!String.IsNullOrWhiteSpace(recognized);
         list.Children.Add(Columns(Txt("Recognized text",14,White,true),copy,0,true));
-        if(String.IsNullOrWhiteSpace(s.Text))list.Children.Add(At(Paragraph(s.OcrStatus),0,4,0,8));
+        var source=Txt(useEnhanced?"PP-OCRv6":"Windows OCR",12,Violet,true);
+        if(s.HasEnhancedText&&!String.IsNullOrWhiteSpace(s.Text)){
+            var swap=Click(Txt(useEnhanced?"View Windows text":"View PP-OCRv6",12,White),()=>ShowShot(s,useEnhanced),"#302A45","#493A62",28,9);
+            list.Children.Add(At(Columns(source,swap,0,true),0,3,0,6));
+        }else list.Children.Add(At(source,0,2,0,5));
+        if(!s.Enhanced&&!db.WindowsOnly&&RapidReader.Installed&&!RapidReader.Unavailable){
+            list.Children.Add(At(Txt("PP-OCRv6 queued  ·  offline",12,Dim),0,0,0,6));
+        }
+        if(String.IsNullOrWhiteSpace(recognized))list.Children.Add(At(Paragraph(s.OcrStatus),0,4,0,8));
         else{
-            var text=Input(s.Text);text.IsReadOnly=true;text.TextWrapping=TextWrapping.Wrap;text.MaxHeight=215;text.MinHeight=56;
+            var text=Input(recognized);text.IsReadOnly=true;text.TextWrapping=TextWrapping.Wrap;text.MaxHeight=215;text.MinHeight=56;
             text.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;text.Foreground=B("#DCD9EC");text.VerticalContentAlignment=VerticalAlignment.Top;
             list.Children.Add(At(Field(text),0,5,0,12));
-            var links=Regex.Matches(s.Text,@"(?:https?://|www\.)[^\s<>""\]]+",RegexOptions.IgnoreCase).Cast<Match>().Select(m=>m.Value.TrimEnd('.',',',')')).Distinct().ToList();
+            var links=Regex.Matches(recognized,@"(?:https?://|www\.)[^\s<>""\]]+",RegexOptions.IgnoreCase).Cast<Match>().Select(m=>m.Value.TrimEnd('.',',',')')).Distinct().ToList();
             if(links.Count>0){
                 list.Children.Add(At(Txt("Links  ·  click to copy",14,White,true),0,6,0,7));
                 foreach(string link in links)list.Children.Add(Click(Txt(link,13,Violet),()=>Copy(link),"#242034","#322D46",34,10,link));

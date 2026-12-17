@@ -89,7 +89,7 @@ partial class Graveyard {
         public bool offline;
     }
     void FindFiles(string dir,bool recurse,Plan plan,HashSet<string> hidden,int token,bool rootFolder){
-        if(Paths.Equals(dir,Library.Root)||token!=generation)return;
+        if(Paths.Equals(dir,Library.Root)||Paths.Equals(dir,RapidReader.Folder)||token!=generation)return;
         try{
             var folder=new DirectoryInfo(dir);
             foreach(var f in folder.EnumerateFiles()){
@@ -106,6 +106,7 @@ partial class Graveyard {
         }catch{plan.skipped++;if(rootFolder)plan.offline=true;}
     }
     void IdleStatus(){
+        if(enhancing&&!db.WindowsOnly&&!offline){ShowProgress();return;}
         status.Text=String.IsNullOrEmpty(db.DirectoryPath)?"Choose a folder to begin":offline?"Folder unavailable. Reconnect it or choose another folder.":
             "Browsing originals   ·   Auto-refresh every 25 seconds"+
             (skipped==0?"":"   ·   "+skipped+" empty or unreadable item"+(skipped==1?"":"s")+" skipped");
@@ -136,6 +137,7 @@ partial class Graveyard {
                 }else if(item.Stamp!=entry.Stamp||item.Size!=entry.Size){
                     item.Hash=entry.Hash;item.Stamp=entry.Stamp;item.Size=entry.Size;
                     item.Text="";item.Palette="";item.OcrStatus=entry.OcrStatus;
+                    item.EnhancedVersion=null;item.EnhancedText=null;
                     item.W=item.H=0;
                     if(!item.Manual)item.Category="Other";
                 }
@@ -159,6 +161,7 @@ partial class Graveyard {
                     skipped++;if(item.Pending)visible.Remove(item);continue;
                 }
                 if(token!=generation||next==null)return;
+                if(rescan||item.Hash!=next.Hash){item.EnhancedVersion=null;item.EnhancedText=null;}
                 item.Hash=next.Hash;item.Text=next.Text;item.Palette=next.Palette;item.OcrStatus=next.OcrStatus;
                 item.W=next.W;item.H=next.H;item.Size=next.Size;item.Stamp=next.Stamp;
                 if(!item.Manual)item.Category=next.Category;
@@ -168,7 +171,7 @@ partial class Graveyard {
             if(queue.Count>0){db.Save();Prune();Rebuild(true);}
             if(announce)Toast(offline?"Folder unavailable":"Folder refreshed");
         }catch(Exception ex){if(token==generation)Toast(ex.Message);}
-        finally{if(token==generation){busy=false;IdleStatus();if(visible.Count==0)Rebuild();}}
+        finally{if(token==generation){busy=false;IdleStatus();if(visible.Count==0)Rebuild();Enhance();}}
     }
     void Prune(){
         var active=new HashSet<string>(db.Shots.Select(s=>s.Hash));
@@ -187,7 +190,16 @@ partial class Graveyard {
             db.Hidden.RemoveAll(InView);OpenFolder(db.DirectoryPath);
         }),0,10));
         list.Children.Add(At(Txt("Text recognition",16,White,true),0,23,0,6));
-        list.Children.Add(Paragraph("Choose a Windows OCR language for new pictures. Rescan to update existing screenshots and automatic albums."));
+        string mode=!RapidReader.Installed?"Windows OCR  ·  model pack missing":RapidReader.Unavailable?"Retry PP-OCRv6":db.WindowsOnly?"Windows OCR  ·  enable PP-OCRv6":"PP-OCRv6 enabled  ·  pause";
+        var toggle=Btn("\uE9D9",mode,()=>{
+            if(RapidReader.Unavailable){RapidReader.Retry();db.WindowsOnly=false;}
+            else db.WindowsOnly=!db.WindowsOnly;
+            db.Save();IdleStatus();Settings();Enhance();
+        },!db.WindowsOnly);
+        toggle.IsEnabled=RapidReader.Installed;
+        list.Children.Add(At(toggle,0,6,0,8));
+        list.Children.Add(Paragraph("Windows reads new pictures first. PP-OCRv6 improves them locally in the background, starting with the open picture. Both results stay searchable. You can pause and resume at any time."));
+        list.Children.Add(At(Paragraph("Set the Windows fallback language below. Rescan to start both passes again."),0,10));
         var langs=new[]{""}.Concat(Library.Languages()).ToArray();
         var lang=Btn("\uE774",db.Language==""?"Windows default":db.Language,()=>{
             if(busy){Toast("A scan is running");return;}

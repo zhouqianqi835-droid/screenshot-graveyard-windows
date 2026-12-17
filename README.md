@@ -13,6 +13,14 @@ Use a writable directory on 64-bit Windows 10 or 11 with .NET Framework 4.8, Win
 
 The build uses the Windows .NET Framework compiler and local Windows metadata. No package downloads or API keys are needed.
 
+## Optional higher-accuracy OCR
+
+For the local second pass, install [uv](https://github.com/astral-sh/uv) and run **.\setup-ocr.ps1** from the repository once. This downloads a private copy of the Python runtime and pinned packages, including [RapidOCR](https://github.com/RapidAI/RapidOCR) and the [PP-OCRv6 Small models](https://github.com/PaddlePaddle/PaddleOCR). Keep the resulting **OCR Engine** directory beside the executable. The worker verifies both model hashes before use. The gallery still runs using Windows alone if this directory is missing.
+
+Windows OCR provides the first result. The second pass starts automatically in the background and prioritizes the open screenshot, then pictures with no text. Use Settings to pause it after the current image. A large collection can take a while. Progress is saved locally and resumes next time. Both transcripts are searchable. When both exist, the viewer lets you switch between them.
+
+The worker runs on the CPU and receives pixels over a local pipe. It needs no network connection at runtime. Its Python audit hook rejects outgoing socket connections and ONNX Runtime telemetry is disabled. Both text versions live in the same private cache.
+
 ## Browse
 
 - Press **Ctrl+O** to choose a folder, or drag a single folder onto the gallery. Toggle **Include subfolders** to change the scope. Click the current path to revisit a recent folder.

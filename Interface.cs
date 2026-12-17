@@ -186,7 +186,7 @@ partial class Graveyard : Window {
         SizeChanged+=delegate{resize.Stop();resize.Start();};
         toastTimer.Interval=TimeSpan.FromSeconds(3);toastTimer.Tick+=delegate{toastTimer.Stop();root.Children.Remove(toast);};
         PreviewKeyDown+=Keys;
-        Closing+=delegate{db.Save();};
+        Closing+=delegate{shuttingDown=true;generation++;refresh.Stop();db.Save();RapidReader.Stop();};
     }
     void Toast(string message){
         if(toast!=null)root.Children.Remove(toast);

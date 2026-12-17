@@ -11,3 +11,8 @@
 !/app.manifest
 !/build.ps1
 !/ghost.ico
+!/RapidReader.cs
+!/Enhance.cs
+!/reader.py
+!/setup-ocr.ps1
+!/ocr-requirements.txt

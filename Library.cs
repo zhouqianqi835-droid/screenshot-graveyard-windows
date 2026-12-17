@@ -13,18 +13,22 @@ using Windows.Storage.Streams;
 
 public class Shot {
     public string FileName, Hash, Text, Category, Note, Palette, OcrStatus;
+    public string EnhancedText, EnhancedVersion;
+    public bool Enhanced {get{return EnhancedVersion==RapidReader.Version;}}
+    public bool HasEnhancedText {get{return Enhanced&&!String.IsNullOrWhiteSpace(EnhancedText);}}
     public bool Star, Manual;
     public long Stamp, Size;
     public int W,H;
     public bool Pending {get{return Hash!=null&&Hash.StartsWith("pending:",StringComparison.Ordinal);}}
     public string Title { get {return Path.GetFileNameWithoutExtension(FileName);} }
     public DateTime Date { get {return new DateTime(Stamp,DateTimeKind.Utc).ToLocalTime();} }
-    public string Search {get {return Title+" "+Note+" "+Category+" "+Text+" "+Palette;}}
+    public string Search {get {return Title+" "+Note+" "+Category+" "+Text+" "+EnhancedText+" "+Palette;}}
 }
 public class Library {
     public List<string> Folders=new List<string>();
     public string DirectoryPath="";
     public bool IncludeSubfolders=true;
+    public bool WindowsOnly;
     public List<string> Hidden=new List<string>();
     public List<Shot> Shots=new List<Shot>();
     public string Language="";
