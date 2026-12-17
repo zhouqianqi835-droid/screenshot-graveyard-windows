@@ -186,7 +186,7 @@ partial class Graveyard : Window {
         SizeChanged+=delegate{resize.Stop();resize.Start();};
         toastTimer.Interval=TimeSpan.FromSeconds(3);toastTimer.Tick+=delegate{toastTimer.Stop();root.Children.Remove(toast);};
         PreviewKeyDown+=Keys;
-        Closing+=delegate{shuttingDown=true;generation++;refresh.Stop();db.Save();RapidReader.Stop();};
+        Closing+=delegate{shuttingDown=true;generation++;refresh.Stop();db.Save();RapidReader.Stop();RapidReader.Formulas.Stop();};
     }
     void Toast(string message){
         if(toast!=null)root.Children.Remove(toast);
@@ -195,9 +195,14 @@ partial class Graveyard : Window {
         root.Children.Add(toast);toastTimer.Stop();toastTimer.Start();
     }
     void Keys(object sender,KeyEventArgs e){
+        if(mathMode){
+            if(e.Key==Key.Escape){ShowShot(current);e.Handled=true;}
+            return;
+        }
         if(e.Key==Key.Escape){if(overlay!=null)Dismiss();else search.Clear();e.Handled=true;return;}
         if(overlay!=null){
             if(current!=null&&!(Keyboard.FocusedElement is TextBox)){
+                if(e.Key==Key.M&&!choosingAlbum){OpenMath(current);e.Handled=true;return;}
                 if(e.Key==Key.Right)Move(1);
                 if(e.Key==Key.Left)Move(-1);
                 if(e.Key==Key.F)Star(current);

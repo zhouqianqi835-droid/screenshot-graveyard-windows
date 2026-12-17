@@ -24,6 +24,7 @@ partial class Graveyard {
         visible.Remove(s);db.Hidden.Add(s.FileName);db.Save();Dismiss();Toast("Picture hidden");
     }
     void ShowShot(Shot s,bool showWindows=false){
+        LeaveMath();
         if(current!=null)db.Save();
         current=s;choosingAlbum=false;
         int n=results.IndexOf(s);
@@ -50,6 +51,16 @@ partial class Graveyard {
             At(Txt((s.Pending?"":s.W+" × "+s.H+"    ·    ")+(s.Size/1024.0).ToString("N0")+" KB",13,Dim),13)),CenterX);
         var canvas=Box(Dock(null,At(zoomBar,0,8,0,10),At(scroll,14,14,14)),"#0D0C13",10);
         var list=Stack(false,Txt(s.Date.ToString("MMMM d, yyyy   •   h:mm tt"),13,Dim));
+        var math=Btn("\uE7F1","Read equation   ·   M",()=>OpenMath(s),true);
+        math.ToolTip="Draw a box around one equation to convert it to LaTeX";
+        list.Children.Add(At(math,0,12));
+        if(!String.IsNullOrWhiteSpace(s.Formulas)){
+            list.Children.Add(At(Columns(Txt("Saved LaTeX",14,Violet,true),Tool("\uE8C8",()=>Copy(s.Formulas),"Copy saved equations"),0,true),0,8));
+            var equations=Input(s.Formulas,13);
+            equations.IsReadOnly=true;equations.TextWrapping=TextWrapping.Wrap;
+            equations.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;equations.MaxHeight=96;
+            list.Children.Add(Field(equations));
+        }
         var album=Btn("\uE8EC",s.Category+"   ⌄",()=>{
             choosingAlbum=true;
             var options=new UniformGrid{Columns=2};

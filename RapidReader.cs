@@ -9,24 +9,37 @@ using System.Windows.Media.Imaging;
 static class RapidReader {
     internal static string Folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"OCR Engine");
     public const string Version="PP-OCRv6 Small";
-    public static bool Installed {get{return File.Exists(Path.Combine(Folder,"python.exe"))&&File.Exists(Path.Combine(Folder,"reader.py"));}}
-    static Process worker;
-    static int failures;
-    public static bool Unavailable {get{return failures>=2;}}
-    public static void Retry(){failures=0;}
-    public static void Stop(){
+    static readonly LocalModel reader=new LocalModel("reader.py");
+    public static readonly LocalModel Formulas=new LocalModel("formula.py");
+    public static bool Installed {get{return reader.Installed;}}
+    public static bool Unavailable {get{return reader.Unavailable;}}
+    public static void Retry(){reader.Retry();}
+    public static void Stop(){reader.Stop();}
+    public static string Read(BitmapSource image){return reader.Read(image);}
+}
+
+sealed class LocalModel {
+    readonly string script;
+    public LocalModel(string filename){script=filename;}
+    string Folder {get{return RapidReader.Folder;}}
+    public bool Installed {get{return File.Exists(Path.Combine(Folder,"python.exe"))&&File.Exists(Path.Combine(Folder,script));}}
+    Process worker;
+    int failures;
+    public bool Unavailable {get{return failures>=2;}}
+    public void Retry(){failures=0;}
+    public void Stop(){
         var process=worker;worker=null;
         if(process==null)return;
         try{if(!process.HasExited)process.Kill();}catch{}
         process.Dispose();
     }
     // The scanner serializes calls. Keep the model hot across images.
-    public static string Read(BitmapSource image){
+    public string Read(BitmapSource image){
         if(Unavailable||!Installed)return null;
         try{
             if(worker==null||worker.HasExited){
                 Stop();
-                var start=new ProcessStartInfo(Path.Combine(Folder,"python.exe"),"-I -B reader.py"){
+                var start=new ProcessStartInfo(Path.Combine(Folder,"python.exe"),"-I -B "+script){
                     WorkingDirectory=Folder, UseShellExecute=false, CreateNoWindow=true,
                     RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
                 worker=Process.Start(start);

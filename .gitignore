@@ -16,3 +16,6 @@
 !/reader.py
 !/setup-ocr.ps1
 !/ocr-requirements.txt
+!/Equations.cs
+!/formula.py
+!/setup-math.ps1

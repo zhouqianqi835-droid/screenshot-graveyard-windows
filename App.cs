@@ -24,6 +24,7 @@ partial class Graveyard {
     }
     void Dismiss(){
         if(overlay==null)return;
+        LeaveMath();
         root.Children.Remove(overlay);overlay=null;
         if(current!=null){current=null;db.Save();Rebuild(true);}
         body.IsEnabled=true;((UIElement)root.Children[0]).IsEnabled=true;
@@ -165,7 +166,7 @@ partial class Graveyard {
                 item.Hash=next.Hash;item.Text=next.Text;item.Palette=next.Palette;item.OcrStatus=next.OcrStatus;
                 item.W=next.W;item.H=next.H;item.Size=next.Size;item.Stamp=next.Stamp;
                 if(!item.Manual)item.Category=next.Category;
-                if(current==item&&!(Keyboard.FocusedElement is TextBox)&&!choosingAlbum)ShowShot(item);
+                if(current==item&&!(Keyboard.FocusedElement is TextBox)&&!choosingAlbum&&!mathMode)ShowShot(item);
                 if(done%50==0){db.Save();if(overlay==null)Rebuild(true);}
             }
             if(queue.Count>0){db.Save();Prune();Rebuild(true);}
