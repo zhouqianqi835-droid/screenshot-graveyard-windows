@@ -484,7 +484,7 @@ partial class Graveyard {
         var tools=Columns(Stack(true,pen,At(erase,8),At(browseButton,8),At(nextPart,8)),Stack(true,undo,again,At(clear,7)),0,true);
         var footer=Columns(At(wordBox,0,0,10),Stack(true,copy,At(find,9)),0,true);
         var content=Stack(false,tools,At(Layers(white,library),0,12,0,9),Columns(Columns(At(state,0,0,7),choiceScroll,0),Stack(true,whole,swap,At(boxes,5),edit),0,true),At(preview,0,5),source,At(footer,0,16));
-        Modal("Draw math to search",content,740);
+        Modal("Draw math to search  ·  Experimental",content,740);
         if(search.Text.StartsWith("math:",StringComparison.OrdinalIgnoreCase)){
             var query=search.Text.Substring(5);
             int at=query.IndexOf(" words:",StringComparison.OrdinalIgnoreCase);

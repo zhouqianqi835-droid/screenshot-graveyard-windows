@@ -2,6 +2,8 @@
 
 A Windows gallery that lets you find a screenshot by a word you remember seeing in it. Choose a picture folder and start browsing while Windows reads the text in the background.
 
+> **Draw Math is experimental.** Handwriting recognition, equation search and the box editor can misread symbols or miss matches. Check the preview before searching or copying LaTeX.
+
 ## Build and run
 
 Use a writable directory on 64-bit Windows 10 or 11 with .NET Framework 4.8, Windows PowerShell and Windows OCR support. From the repository directory, run the following in PowerShell.
@@ -29,7 +31,7 @@ Open a picture and press **M** or click **Read equation**. Drag around one print
 
 Review and correct the LaTeX before copying. Use **Save** to attach a searchable equation to this screenshot, then select another region to capture more. Saved LaTeX is editable and stored in the same local cache as OCR text. Press **Esc** to return. The app treats the result as plain text. It does not execute any TeX commands. The model can misread handwriting, low-resolution symbols and multiline expressions.
 
-## Search with handwriting
+## Draw Math (experimental)
 
 Click **Draw math** or press **Ctrl+M**. Draw a symbol with a mouse or pen, then pause briefly. Choose the intended symbol from the suggestions and press **Search gallery**. For example, if you draw a tall S, you can choose ∫ to find equations containing an integral, including double and contour integrals. Common symbols are also available on the empty pad.
 
