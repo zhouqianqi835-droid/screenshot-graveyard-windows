@@ -11,7 +11,7 @@ Use a writable directory on 64-bit Windows 10 or 11 with .NET Framework 4.8, Win
 & ".\Screenshot Graveyard.exe"
 ```
 
-The build uses the Windows .NET Framework compiler and local Windows metadata. No package downloads or API keys are needed.
+The build uses the Windows .NET Framework compiler and local Windows metadata. The first build downloads WpfMath and XamlMath.Shared 2.1.0 from NuGet and checks their SHA-256 hashes. Keep both DLLs and Math-Licenses.md beside the executable. The equation preview runs offline and needs no API key.
 
 ## Optional higher-accuracy OCR
 
@@ -31,7 +31,9 @@ Review and correct the LaTeX before copying. Use **Save** to attach a searchable
 
 ## Search with handwriting
 
-Click **Draw math** or press **Ctrl+M**. Draw a single expression with a mouse or pen, then pause. The pad shows a prediction and editable LaTeX. Review ambiguous symbols such as x and Greek chi. Click **Search gallery** to search all pictures in the selected folder. You can also type a query such as `math:x^2+y^2` directly. The matcher tolerates some spacing, superscript and formatting differences. It does not solve equations or prove algebraic equivalence.
+Click **Draw math** or press **Ctrl+M**. Draw a single expression with a mouse or pen, then pause to see the predicted equation typeset with fractions, roots and exponents. Handwriting recognition requires the local math models above. Use **Edit LaTeX** to type or correct an expression and see changes as you type. **Copy LaTeX** copies the source even when the preview cannot display a command.
+
+Review ambiguous symbols such as x and Greek chi. Click **Search gallery** to search all pictures in the selected folder. You can also type a query such as `math:x^2+y^2` directly. The matcher tolerates some spacing, superscript and formatting differences. It does not solve equations or prove algebraic equivalence.
 
 After the initial folder scan, automatic math indexing checks study pictures first. It detects up to six regions per image, reads each using the local formula model, and stores detected equations separately from saved ones. Expect missed symbols, particularly for handwriting, and occasional false matches. Use **Settings** to check progress or pause math indexing. The manual equation tool and drawing pad remain available while indexing is paused.
 
