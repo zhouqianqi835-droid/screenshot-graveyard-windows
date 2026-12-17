@@ -197,6 +197,10 @@ partial class Graveyard : Window {
         root.Children.Add(toast);toastTimer.Stop();toastTimer.Start();
     }
     void Keys(object sender,KeyEventArgs e){
+        if(boxLayer!=null){
+            if(e.Key==Key.Escape){cancelBoxes();e.Handled=true;}
+            return;
+        }
         if(mathMode){
             if(e.Key==Key.Escape){ShowShot(current);e.Handled=true;}
             return;

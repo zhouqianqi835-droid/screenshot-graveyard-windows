@@ -60,13 +60,16 @@ partial class Graveyard {
             }else Toast("Already saved");
         });
         copy.IsEnabled=save.IsEnabled=false;
+        var boxes=Click(Txt("Edit boxes",13,Violet,true),()=>EditBoxes(output.Text,value=>output.Text=value),"#302A43","#493A62",32,10);
+        boxes.IsEnabled=false;
+        output.TextChanged+=delegate{boxes.IsEnabled=!String.IsNullOrWhiteSpace(output.Text);};
         output.TextChanged+=delegate{save.IsEnabled=copy.IsEnabled=!String.IsNullOrWhiteSpace(output.Text);};
         var right=Stack(false,Txt("Pix2Text   ·   offline",13,Violet,true),
             At(Paragraph("Drag a box around one equation. Include all exponents, limits and fraction bars."),0,7,0,15),
-            Box(preview,"#100F18",8),At(info,0,9,0,12),Txt("LaTeX",15,White,true),At(Field(output),0,8),
+            Box(preview,"#100F18",8),At(info,0,9,0,12),Columns(Txt("LaTeX",15,White,true),boxes,0,true),At(Field(output),0,8),
             At(Stack(true,copy,At(save,9)),0,11),At(Paragraph("Check symbols before copying. You can edit the result above."),0,9,0,17),
             Columns(Txt("Saved equations",15,White,true),Tool("\uE8C8",()=>Copy(saved.Text),"Copy all saved equations"),0,true),
-            At(Field(saved),0,5),At(Paragraph("Edits here are saved and searchable."),0,6));
+            At(Field(saved),0,5),EditLineButton(saved,value=>{saved.Text=value;db.Save();}),At(Paragraph("Edits here are saved and searchable."),0,6));
         var paper=new Grid{Background=Brushes.White,Cursor=Cursors.Cross,ClipToBounds=true};
         var image=new Image{Stretch=Stretch.Fill};
         var selection=new Canvas{IsHitTestVisible=false};

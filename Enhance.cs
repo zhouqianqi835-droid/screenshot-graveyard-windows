@@ -64,7 +64,7 @@ partial class Graveyard {
                 }
                 if(!item.Manual&&item.Category=="Other"&&!String.IsNullOrWhiteSpace(item.FoundMath))item.Category="Study";
                 unsaved++;
-                if(current==item&&!choosingAlbum&&!mathMode&&!(Keyboard.FocusedElement is TextBox))ShowShot(item);
+                if(current==item&&!choosingAlbum&&!mathMode&&boxLayer==null&&!(Keyboard.FocusedElement is TextBox))ShowShot(item);
                 if(unsaved>=10||!String.IsNullOrWhiteSpace(search.Text)){
                     db.Save();unsaved=0;
                     if(overlay==null)Rebuild(true);

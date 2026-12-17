@@ -412,6 +412,16 @@ partial class Graveyard {
             inkTimer.Interval=TimeSpan.FromMilliseconds(30);inkTimer.Start();
         };
         var clear=Click(Txt("Clear",14,Dim,true),()=>{prefix="";pad.Strokes.Clear();pad.EditingMode=InkCanvasEditingMode.Ink;restart();});
+        Action openBoxes=()=>{
+            if(inkTimer.IsEnabled||inkBusy&&String.IsNullOrEmpty(pred.Text)){Toast("Finish reading the drawing first");return;}
+            EditBoxes(pred.Text,value=>{
+                inkVersion++;inkTimer.Stop();pred.Text=value;
+                keepPart();state.Text="Edited equation";
+            });
+        };
+        var boxes=Click(Txt("Edit boxes",13,Violet,true),openBoxes,"#302B40","#49405E",32,10);
+        preview.Cursor=Cursors.Hand;preview.ToolTip="Edit equation in boxes";
+        preview.MouseLeftButtonUp+=(o,e)=>{e.Handled=true;openBoxes();};
         inkHandler=async (o,e)=>{
             if(!inkOpen||pad.IsMouseCaptured||pad.IsStylusCaptured)return;
             if(checkSymbols){
@@ -473,8 +483,16 @@ partial class Graveyard {
         pen.Click+=delegate{browse(false);};erase.Click+=delegate{browse(false);};clear.Click+=delegate{browse(false);};
         var tools=Columns(Stack(true,pen,At(erase,8),At(browseButton,8),At(nextPart,8)),Stack(true,undo,again,At(clear,7)),0,true);
         var footer=Columns(At(wordBox,0,0,10),Stack(true,copy,At(find,9)),0,true);
-        var content=Stack(false,tools,At(Layers(white,library),0,12,0,9),Columns(Columns(At(state,0,0,7),choiceScroll,0),Stack(true,whole,swap,edit),0,true),At(preview,0,5),source,At(footer,0,16));
+        var content=Stack(false,tools,At(Layers(white,library),0,12,0,9),Columns(Columns(At(state,0,0,7),choiceScroll,0),Stack(true,whole,swap,At(boxes,5),edit),0,true),At(preview,0,5),source,At(footer,0,16));
         Modal("Draw math to search",content,740);
+        if(search.Text.StartsWith("math:",StringComparison.OrdinalIgnoreCase)){
+            var query=search.Text.Substring(5);
+            int at=query.IndexOf(" words:",StringComparison.OrdinalIgnoreCase);
+            if(at>=0){words.Text=query.Substring(at+7);query=query.Substring(0,at);}
+            if(!String.IsNullOrWhiteSpace(query)){
+                pred.Text=query;state.Text="Current search";
+            }
+        }
         pad.Focus();
     }
 }

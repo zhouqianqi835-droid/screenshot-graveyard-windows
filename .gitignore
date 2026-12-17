@@ -23,6 +23,8 @@
 !/InkSymbols.cs
 !/InkExpression.cs
 !/InkChecks.cs
+!/BoxEditor.cs
+!/TexBoxes.cs
 !/MathStrokes.cs
 !/detect_math.py
 !/preview-libs.ps1

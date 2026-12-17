@@ -86,7 +86,27 @@ partial class Graveyard {
         if(MathScore(bounded,MathKey("∫x²dx"))==0||MathScore(bounded,MathKey(@"\int_0^2 x^2 dx"))!=0)
             throw new Exception("Incorrect handling of integral bounds");
         if(InkExpression.Join(@"2\pi","r")!=@"2\pi r")throw new Exception("Lost command boundary");
+        CheckBoxes();
         Console.WriteLine("Passed {0} mixed expressions, integral bounds and LaTeX joining.",samples.Length);
+    }
+    static void CheckBoxes(){
+        Func<string,string,string,string> replace=(tex,role,value)=>{
+            var tree=new TexBoxes(tex);
+            var slot=tree.Nodes.First(n=>n.Name==role);
+            return slot.Replace(tex,value);
+        };
+        string first=replace("x^2+x^2","Exponent","17");
+        if(first!="x^{17}+x^2")throw new Exception("Wrong repeated term");
+        var nested=replace(@"\int_0^1\frac{x^2}{\sqrt[3]{x+1}}\,dx","Root index","5");
+        if(nested!=@"\int_0^1\frac{x^2}{\sqrt[5]{x+1}}\,dx")throw new Exception("Wrong root index");
+        var integral=replace(@"\int x dx","Lower limit","0");
+        integral=replace(integral,"Upper limit",@"\infty");
+        integral=replace(integral,"Integration variable","t");
+        if(integral!=@"\int_{0}^{\infty} x dt")throw new Exception("Wrong integral slot");
+        var fraction=replace(@"\frac12","Denominator","a+b");
+        if(fraction!=@"\frac1{a+b}")throw new Exception("Unbraced argument was split");
+        if(new TexBoxes(@"\frac{1}{x").Valid)throw new Exception("Accepted missing brace");
+        Console.WriteLine("Passed box editing checks.");
     }
 }
 #endif

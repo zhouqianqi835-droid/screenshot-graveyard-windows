@@ -39,7 +39,15 @@ For mixed expressions such as **A = πr²**, leave a small gap between character
 
 Use **+ Next part** to keep the current prediction and continue on a fresh pad. You can combine handwriting with **Symbols** or type directly in **Edit LaTeX**. The preview updates as you type. **Copy LaTeX** copies the entire expression. The optional words field narrows math results to screenshots containing every word you enter. For example, draw **A = πr²** and enter **area circle**.
 
-Run **.\build.ps1 -TestInk** to check mixed handwriting, rendering and matching using simulated pen strokes. These tests run without the OCR models or a personal gallery.
+Run **.\build.ps1 -TestInk** to check mixed handwriting, rendering, matching and box editing. These tests run without the OCR models or a personal gallery.
+
+### Edit an equation in boxes
+
+Open **Draw math** and click **Edit boxes** or the equation preview. The pad reopens the current math search. **Paste LaTeX** loads a copied formula into the editor. In the screenshot viewer, click the line you want to change and choose **Edit line in boxes** for saved equations or **Edit a copy in boxes** for automatic detections. Editing a detection saves a separate equation and preserves the detected text.
+
+Click a box to type directly into it. Blue marks the active box and yellow marks empty slots. Tab and Shift+Tab move between boxes. **Select parent** expands the selection, for example from a single term to the numerator. Use the toolbar to wrap the selection in a fraction, root, power, subscript, integral, sum, product or limit. An integral has separate slots for both bounds, its integrand and the integration variable.
+
+Check the live preview, then apply the draft or press Esc to discard it. Use Ctrl+Z and Ctrl+Y to undo and redo edits. While the window stays open, the editor remembers the last edited slot for common structures. This preference contains no equation values. The editor handles a subset of LaTeX. For unusual macros or layouts use **Whole equation** to edit the source.
 
 Review ambiguous symbols such as x and Greek chi. Click **Search gallery** to search all pictures in the selected folder. You can also type a query such as `math:x^2+y^2` directly. The matcher tolerates some spacing, superscript and formatting differences. It does not solve equations or prove algebraic equivalence.
 

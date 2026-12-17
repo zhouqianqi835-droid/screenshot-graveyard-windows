@@ -60,6 +60,12 @@ partial class Graveyard {
             detected.IsReadOnly=true;detected.TextWrapping=TextWrapping.Wrap;
             detected.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;detected.MaxHeight=120;
             list.Children.Add(Field(detected));
+            list.Children.Add(EditLineButton(detected,value=>{
+                if(!(s.Formulas??"").Split('\n').Any(f=>f.Trim()==value.Trim())){
+                    s.Formulas=String.IsNullOrWhiteSpace(s.Formulas)?value:s.Formulas.TrimEnd()+Environment.NewLine+value;
+                    db.Save();ShowShot(s,showWindows);
+                }
+            },true));
         }
         if(!String.IsNullOrWhiteSpace(s.Formulas)){
             list.Children.Add(At(Columns(Txt("Saved LaTeX",14,Violet,true),Tool("\uE8C8",()=>Copy(s.Formulas),"Copy saved equations"),0,true),0,8));
@@ -67,6 +73,7 @@ partial class Graveyard {
             equations.IsReadOnly=true;equations.TextWrapping=TextWrapping.Wrap;
             equations.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;equations.MaxHeight=96;
             list.Children.Add(Field(equations));
+            list.Children.Add(EditLineButton(equations,value=>{s.Formulas=value;equations.Text=value;db.Save();}));
         }
         var album=Btn("\uE8EC",s.Category+"   ⌄",()=>{
             choosingAlbum=true;
