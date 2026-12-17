@@ -9,45 +9,60 @@ using System.Windows.Input;
 
 partial class Graveyard {
     bool enhancing,shuttingDown;
+    const string DetectorVersion="MFD-1.5-v1";
+    string MathProgress(){
+        if(!RapidReader.Detector.Installed)return "Math indexing not installed";
+        return "Equations checked in "+visible.Count(x=>x.MathVersion==DetectorVersion)+" of "+visible.Count+
+            (db.PauseMath?"  ·  paused":RapidReader.Detector.Unavailable?"  ·  unavailable":"");
+    }
     void ShowProgress(){
         int count=visible.Count(x=>x.Enhanced);
-        status.Text="PP-OCRv6   ·   "+count+" of "+visible.Count+" checked   ·   Pause in Settings";
+        status.Text="Text "+count+" / "+visible.Count+"   ·   "+MathProgress()+"   ·   Pause in Settings";
     }
     // This queue is independent of the initial Windows pass and the folder timer.
     // Avoid committing stale results if the user changes folders or replaces an image.
     async void Enhance(){
-        if(enhancing||shuttingDown||offline||db.WindowsOnly||!RapidReader.Installed||RapidReader.Unavailable)return;
+        if(enhancing||shuttingDown||offline)return;
         enhancing=true;
         int unsaved=0;
         var attempted=new HashSet<Shot>();
         try{
-            while(!shuttingDown&&!db.WindowsOnly&&!offline&&!RapidReader.Unavailable){
-                Func<Shot,bool> needed=x=>!x.Pending&&!x.Enhanced&&!attempted.Contains(x);
+            while(!shuttingDown&&!offline){
+                bool textOn=!db.WindowsOnly&&RapidReader.Installed&&!RapidReader.Unavailable;
+                bool mathOn=!db.PauseMath&&RapidReader.Detector.Installed&&!RapidReader.Detector.Unavailable;
+                if(!textOn&&!mathOn)break;
+                if(inkOpen){await Task.Delay(350);continue;}
+                Func<Shot,bool> needed=x=>!x.Pending&&!attempted.Contains(x)&&
+                    ((textOn&&!x.Enhanced)||(mathOn&&x.MathVersion!=DetectorVersion));
                 Shot item=current!=null&&visible.Contains(current)&&needed(current)?current:
-                    visible.Where(needed).OrderBy(x=>!String.IsNullOrWhiteSpace(x.Text)).ThenByDescending(x=>x.Stamp).FirstOrDefault();
+                    visible.Where(needed).OrderByDescending(x=>x.Category=="Study").ThenByDescending(x=>x.Stamp).FirstOrDefault();
                 if(item==null)break;
                 attempted.Add(item);
                 if(!busy)ShowProgress();
                 string hash=item.Hash,file=item.FileName;
                 long stamp=item.Stamp,size=item.Size;
-                string result;
+                string result=null,detected=null;
+                bool doText=textOn&&!item.Enhanced,doMath=mathOn&&item.MathVersion!=DetectorVersion;
                 try{
-                    result=await Task.Run(()=>{
+                    bool valid=await Task.Run(()=>{
                         var info=new FileInfo(file);
-                        if(!info.Exists||info.Length!=size||info.LastWriteTimeUtc.Ticks!=stamp)return null;
+                        if(!info.Exists||info.Length!=size||info.LastWriteTimeUtc.Ticks!=stamp)return false;
                         var frame=Library.Read(file,3200);
-                        string value=RapidReader.Read(frame);
+                        if(doMath)detected=RapidReader.Detector.Read(frame);
+                        if(doText&&!shuttingDown)result=RapidReader.Read(frame);
                         info.Refresh();
-                        return info.Exists&&info.Length==size&&info.LastWriteTimeUtc.Ticks==stamp?value:null;
+                        return info.Exists&&info.Length==size&&info.LastWriteTimeUtc.Ticks==stamp;
                     });
+                    if(!valid)continue;
                 }catch{continue;}
                 if(shuttingDown)return;
-                if(result==null||item.Hash!=hash||item.Stamp!=stamp||!visible.Contains(item))continue;
-                item.EnhancedText=result;
-                item.EnhancedVersion=RapidReader.Version;
-                if(!item.Manual&&item.HasEnhancedText){
+                if((result==null&&detected==null)||item.Hash!=hash||item.Stamp!=stamp||!visible.Contains(item))continue;
+                if(detected!=null){item.FoundMath=detected;item.MathVersion=DetectorVersion;}
+                if(result!=null){item.EnhancedText=result;item.EnhancedVersion=RapidReader.Version;}
+                if(result!=null&&!item.Manual&&item.HasEnhancedText){
                     item.Category=Library.Classify(Regex.Replace(item.Title,"[_-]"," ")+" "+result);
                 }
+                if(!item.Manual&&item.Category=="Other"&&!String.IsNullOrWhiteSpace(item.FoundMath))item.Category="Study";
                 unsaved++;
                 if(current==item&&!choosingAlbum&&!mathMode&&!(Keyboard.FocusedElement is TextBox))ShowShot(item);
                 if(unsaved>=10||!String.IsNullOrWhiteSpace(search.Text)){
@@ -61,8 +76,10 @@ partial class Graveyard {
             enhancing=false;
             if(!shuttingDown){
                 RapidReader.Stop();
+                RapidReader.Detector.Stop();
                 if(!busy)IdleStatus();
                 if(RapidReader.Unavailable)Toast("Using Windows OCR. Retry PP-OCRv6 in Settings.");
+                else if(RapidReader.Detector.Unavailable)Toast("Math detection paused. Retry in Settings.");
             }
         }
     }

@@ -153,12 +153,14 @@ partial class Graveyard : Window {
         var side=Box(Dock(brand,settings,Scroll(nav)),PanelBg,0);
         side.BorderBrush=B(BorderColor);side.BorderThickness=new Thickness(0,0,1,0);
         var key=Box(Txt("Ctrl K",11,Dim),"#282634",5,"#383548");key.Padding=Pad(6,2);
-        var hint=Txt("Search filenames, notes, and text in screenshots…",14,Dim);hint.IsHitTestVisible=false;
+        var hint=Txt("Search screenshots, text and equations…",14,Dim);hint.IsHitTestVisible=false;
         var clear=Tool("\uE711",()=>search.Clear(),"Clear search");clear.Visibility=Visibility.Collapsed;
         var input=Columns(At(Icon("\uE721",Dim),0,0,11),Columns(Layers(hint,search),Layers(key,clear),0,true),0);
         var field=Field(input);field.Height=42;field.Padding=Pad(13,0);
         field.MouseLeftButtonDown+=delegate{search.Focus();};
-        var controls=Stack(true,At(Tool("\uE72C",()=>Sync(true),"Refresh folder"),12,0,10),Btn("\uE8B7","Choose folder",Folder,true));
+        var draw=Btn("\uEDFB","Draw math",OpenInk);
+        draw.ToolTip="Search by handwriting (Ctrl+M)";
+        var controls=Stack(true,At(draw,10),At(Tool("\uE72C",()=>Sync(true),"Refresh folder"),6,0,6),Btn("\uE8B7","Choose folder",Folder,true));
         var pathButton=Click(Columns(At(Icon("\uE81C",Dim,14),0,0,10),Columns(location,At(Icon("\uE70D",Dim,10),9),0,true),0),FolderMenu,"Transparent","#211F30",32,6,"Recent folders");
         pathButton.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         var toggle=Click(recursive,ToggleSubfolders,"#262137","#352D4D",30,12,"Toggle subfolders");
@@ -186,7 +188,7 @@ partial class Graveyard : Window {
         SizeChanged+=delegate{resize.Stop();resize.Start();};
         toastTimer.Interval=TimeSpan.FromSeconds(3);toastTimer.Tick+=delegate{toastTimer.Stop();root.Children.Remove(toast);};
         PreviewKeyDown+=Keys;
-        Closing+=delegate{shuttingDown=true;generation++;refresh.Stop();db.Save();RapidReader.Stop();RapidReader.Formulas.Stop();};
+        Closing+=delegate{shuttingDown=true;generation++;refresh.Stop();db.Save();RapidReader.Stop();RapidReader.Formulas.Stop();RapidReader.Detector.Stop();RapidReader.Ink.Stop();};
     }
     void Toast(string message){
         if(toast!=null)root.Children.Remove(toast);
@@ -211,6 +213,7 @@ partial class Graveyard : Window {
         }
         if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.K){search.Focus();search.SelectAll();e.Handled=true;}
         if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.O){Folder();e.Handled=true;}
+        if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.M){OpenInk();e.Handled=true;}
     }
     void Heading(string name){nav.Children.Add(At(Txt(name,11,"#8E89A4",true),26,17,0,8));}
     void Nav(string symbol,string name,int count,string color){
@@ -265,8 +268,11 @@ partial class Graveyard : Window {
         if(!busy)IdleStatus();
         var terms=Regex.Split(search.Text.Trim(),@"\s+").Where(x=>x.Length>0).ToArray();
         IEnumerable<Shot> q=visible.Where(x=>filter==All||(filter==Fav&&x.Star)||(filter==Dup&&copies[x.Hash]>1)||filter==x.Category);
-        if(terms.Length>0)q=q.Where(s=>{var value=s.Search;return terms.All(t=>value.IndexOf(t,StringComparison.OrdinalIgnoreCase)>=0);});
+        bool byMath=search.Text.StartsWith("math:",StringComparison.OrdinalIgnoreCase);
+        string query=byMath?MathKey(search.Text.Substring(5)):"";
+        if(!byMath&&terms.Length>0)q=q.Where(s=>{var value=s.Search;return terms.All(t=>value.IndexOf(t,StringComparison.OrdinalIgnoreCase)>=0);});
         if(sort==0)q=q.OrderByDescending(x=>x.Stamp);else if(sort==1)q=q.OrderBy(x=>x.Stamp);else q=q.OrderByDescending(x=>x.Size);
+        if(byMath)q=q.Select(s=>new{shot=s,score=MathScore(s,query)}).Where(m=>m.score>0).OrderByDescending(m=>m.score).Select(m=>m.shot);
         if(filter==Dup)q=q.GroupBy(x=>x.Hash).SelectMany(g=>g);
         results=q.ToList();
         page=Math.Max(0,Math.Min(page,(results.Count-1)/PageSize));columns=ColumnCount();
@@ -284,12 +290,13 @@ partial class Graveyard : Window {
             box.SizeChanged+=delegate{box.Clip=new RectangleGeometry(new Rect(0,0,box.ActualWidth,box.ActualHeight),15,15);};
             contents.Children.Add(box);return;
         }
-        string sub=String.Format("{0:N0} screenshot{1}   ·   {2:0.#} MB",n,n==1?"":"s",results.Sum(x=>x.Size)/1048576.0);
+        long bytes=results.Sum(x=>x.Size);
+        string sub=String.Format("{0:N0} screenshot{1}   ·   ",n,n==1?"":"s")+(bytes<1048576?String.Format("{0:N0} KB",bytes/1024.0):String.Format("{0:0.#} MB",bytes/1048576.0));
         if(filter==Dup)sub=copies.Values.Count(x=>x>1)+" exact groups   ·   "+n+" files in view";
         contents.Children.Add(Banner(filter,sub));
         var sortButton=Click(Stack(true,At(Icon("\uE8CB",Dim,14),0,0,9),Txt(new[]{"Newest first","Oldest first","Largest first"}[sort],13,White,true),At(Icon("\uE70D",Dim,11),10)),SortMenu);
         var layout=Tool(compact?"\uECA5":"\uE80A",()=>{compact=!compact;Rebuild();},compact?"Larger thumbnails":"Smaller thumbnails");
-        string desc=terms.Length>0?"Search results":filter==Dup?"Identical files":filter==Fav?"Saved shots":"Gallery";
+        string desc=byMath?"Math matches":terms.Length>0?"Search results":filter==Dup?"Identical files":filter==Fav?"Saved shots":"Gallery";
         var title=Stack(true,Txt(desc,18,White,true),At(Txt(n==0?"":String.Format("{0}–{1} of {2:N0}",page*PageSize+1,Math.Min(n,(page+1)*PageSize),n),13,Dim),13,3));
         var pager=Stack(true,sortButton,layout);
         if(n>PageSize){
@@ -299,7 +306,7 @@ partial class Graveyard : Window {
         }
         contents.Children.Add(At(Columns(title,pager,0,true),0,16,0,11));
         if(n==0){
-            string empty=terms.Length>0?"No matches. Try a shorter search.":filter==Fav?"Click the heart on a screenshot to save it here.":filter==Dup?"No byte-for-byte duplicates found.":"No screenshots in this album yet.";
+            string empty=byMath?"No matches yet. Try a shorter expression or check indexing in Settings.":terms.Length>0?"No matches. Try a shorter search.":filter==Fav?"Click the heart on a screenshot to save it here.":filter==Dup?"No byte-for-byte duplicates found.":"No screenshots in this album yet.";
             contents.Children.Add(Align(At(Txt(empty,16,Dim),0,45),CenterX));
         }
         var tiles=new UniformGrid{Columns=columns};

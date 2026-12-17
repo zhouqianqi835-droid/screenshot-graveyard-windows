@@ -11,6 +11,8 @@ static class RapidReader {
     public const string Version="PP-OCRv6 Small";
     static readonly LocalModel reader=new LocalModel("reader.py");
     public static readonly LocalModel Formulas=new LocalModel("formula.py");
+    public static readonly LocalModel Detector=new LocalModel("detect_math.py");
+    public static readonly LocalModel Ink=new LocalModel("formula.py");
     public static bool Installed {get{return reader.Installed;}}
     public static bool Unavailable {get{return reader.Unavailable;}}
     public static void Retry(){reader.Retry();}

@@ -19,3 +19,5 @@
 !/Equations.cs
 !/formula.py
 !/setup-math.ps1
+!/Handwriting.cs
+!/detect_math.py

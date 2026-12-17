@@ -69,7 +69,7 @@ def latex(ids):
     text = re.sub(r"(?<=[{^_=+\-(]) +","",text)
     return text
 
-def recognize(frame):
+def recognize(frame,limit=256):
     image = Image.fromarray(frame[:,:,::-1])
     gray = np.asarray(image.convert("L"))
     if int(gray.max())-int(gray.min()) < 12:
@@ -81,7 +81,7 @@ def recognize(frame):
     pixels = np.asarray(image,dtype=np.float32)/127.5-1
     state = encoder.run(None,{"pixel_values":pixels.transpose(2,0,1)[None]})[0]
     ids = [1]
-    for _ in range(256):
+    for _ in range(limit):
         logits = decoder.run(None,{"input_ids":np.array([ids],np.int64),
                                    "encoder_hidden_states":state})[0]
         choice = int(logits[0,-1].argmax())
@@ -92,7 +92,7 @@ def recognize(frame):
         ids.append(choice)
     return ""
 
-def serve():
+def serve(read=recognize):
     pipe = sys.stdin.buffer
     while header := pipe.read(8):
         w,h = struct.unpack("<II",header)
@@ -102,7 +102,7 @@ def serve():
         if len(buf)!=w*h*3:
             break
         try:
-            tex = recognize(np.frombuffer(buf,np.uint8).reshape(h,w,3))
+            tex = read(np.frombuffer(buf,np.uint8).reshape(h,w,3))
             reply.write(b"OK:"+base64.b64encode(tex.encode("utf8"))+b"\n")
         except Exception:
             reply.write(b"ERROR\n")

@@ -54,6 +54,13 @@ partial class Graveyard {
         var math=Btn("\uE7F1","Read equation   ·   M",()=>OpenMath(s),true);
         math.ToolTip="Draw a box around one equation to convert it to LaTeX";
         list.Children.Add(At(math,0,12));
+        if(!String.IsNullOrWhiteSpace(s.FoundMath)){
+            list.Children.Add(At(Columns(Txt("Detected equations",14,Violet,true),Tool("\uE8C8",()=>Copy(s.FoundMath),"Copy detected LaTeX"),0,true),0,8));
+            var detected=Input(s.FoundMath,13);
+            detected.IsReadOnly=true;detected.TextWrapping=TextWrapping.Wrap;
+            detected.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;detected.MaxHeight=120;
+            list.Children.Add(Field(detected));
+        }
         if(!String.IsNullOrWhiteSpace(s.Formulas)){
             list.Children.Add(At(Columns(Txt("Saved LaTeX",14,Violet,true),Tool("\uE8C8",()=>Copy(s.Formulas),"Copy saved equations"),0,true),0,8));
             var equations=Input(s.Formulas,13);

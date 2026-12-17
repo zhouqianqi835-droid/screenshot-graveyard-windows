@@ -23,11 +23,19 @@ The worker runs on the CPU and receives pixels over a local pipe. It needs no ne
 
 ## Read a formula
 
-After the OCR setup, run **.\setup-math.ps1** once to add [Pix2Text-MFR 1.5](https://huggingface.co/breezedeus/pix2text-mfr-1.5) by the [Pix2Text project](https://github.com/breezedeus/Pix2Text). This installs approximately 120 MB of model files. The equation reader runs on the local CPU. It receives only a selected rectangle or the image you explicitly ask it to read.
+After the OCR setup, run **.\setup-math.ps1** once to add [Pix2Text-MFR 1.5](https://huggingface.co/breezedeus/pix2text-mfr-1.5) and [Pix2Text-MFD 1.5](https://huggingface.co/breezedeus/pix2text-mfd-1.5) from the [Pix2Text project](https://github.com/breezedeus/Pix2Text). This installs approximately 200 MB of models. If you previously installed the manual equation reader, run the math setup again to add the detector.
 
 Open a picture and press **M** or click **Read equation**. Drag around one printed equation, including its limits, fraction bars and exponents. Use **100%** for small symbols. Choose **Read whole image** only if the picture already contains just one equation.
 
 Review and correct the LaTeX before copying. Use **Save** to attach a searchable equation to this screenshot, then select another region to capture more. Saved LaTeX is editable and stored in the same local cache as OCR text. Press **Esc** to return. The app treats the result as plain text. It does not execute any TeX commands. The model can misread handwriting, low-resolution symbols and multiline expressions.
+
+## Search with handwriting
+
+Click **Draw math** or press **Ctrl+M**. Draw a single expression with a mouse or pen, then pause. The pad shows a prediction and editable LaTeX. Review ambiguous symbols such as x and Greek chi. Click **Search gallery** to search all pictures in the selected folder. You can also type a query such as `math:x^2+y^2` directly. The matcher tolerates some spacing, superscript and formatting differences. It does not solve equations or prove algebraic equivalence.
+
+After the initial folder scan, automatic math indexing checks study pictures first. It detects up to six regions per image, reads each using the local formula model, and stores detected equations separately from saved ones. Expect missed symbols, particularly for handwriting, and occasional false matches. Use **Settings** to check progress or pause math indexing. The manual equation tool and drawing pad remain available while indexing is paused.
+
+Drawing strokes are processed in memory and discarded when you close the pad. Search includes saved equations, automatically detected formulas, text and notes. The app stores automatic detections in its private local cache alongside other OCR text.
 
 ## Browse
 

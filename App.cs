@@ -24,6 +24,7 @@ partial class Graveyard {
     }
     void Dismiss(){
         if(overlay==null)return;
+        CloseInk();
         LeaveMath();
         root.Children.Remove(overlay);overlay=null;
         if(current!=null){current=null;db.Save();Rebuild(true);}
@@ -41,7 +42,8 @@ partial class Graveyard {
     void Modal(string title,UIElement items,double width=470){
         var cap=At(Columns(Txt(title,22,White,true),Tool("\uE8BB",Dismiss,"Close"),0,true),0,0,0,20);
         var panel=Box(Dock(cap,null,Scroll(items)),PanelBg,16,"#3B364F");
-        panel.Padding=new Thickness(24);panel.Width=width;panel.MaxHeight=Math.Max(400,ActualHeight-125);
+        panel.Padding=new Thickness(24);panel.Width=width;
+        panel.MaxHeight=Math.Max(400,(ActualHeight>0?ActualHeight:Height)-(inkOpen?65:125));
         Cover(Align(panel,CenterX));
     }
     static readonly StringComparer Paths=StringComparer.OrdinalIgnoreCase;
@@ -107,7 +109,7 @@ partial class Graveyard {
         }catch{plan.skipped++;if(rootFolder)plan.offline=true;}
     }
     void IdleStatus(){
-        if(enhancing&&!db.WindowsOnly&&!offline){ShowProgress();return;}
+        if(enhancing&&!offline){ShowProgress();return;}
         status.Text=String.IsNullOrEmpty(db.DirectoryPath)?"Choose a folder to begin":offline?"Folder unavailable. Reconnect it or choose another folder.":
             "Browsing originals   ·   Auto-refresh every 25 seconds"+
             (skipped==0?"":"   ·   "+skipped+" empty or unreadable item"+(skipped==1?"":"s")+" skipped");
@@ -139,6 +141,7 @@ partial class Graveyard {
                     item.Hash=entry.Hash;item.Stamp=entry.Stamp;item.Size=entry.Size;
                     item.Text="";item.Palette="";item.OcrStatus=entry.OcrStatus;
                     item.EnhancedVersion=null;item.EnhancedText=null;
+                    item.MathVersion=null;item.FoundMath=null;
                     item.W=item.H=0;
                     if(!item.Manual)item.Category="Other";
                 }
@@ -162,7 +165,7 @@ partial class Graveyard {
                     skipped++;if(item.Pending)visible.Remove(item);continue;
                 }
                 if(token!=generation||next==null)return;
-                if(rescan||item.Hash!=next.Hash){item.EnhancedVersion=null;item.EnhancedText=null;}
+                if(rescan||item.Hash!=next.Hash){item.EnhancedVersion=null;item.EnhancedText=null;item.MathVersion=null;item.FoundMath=null;}
                 item.Hash=next.Hash;item.Text=next.Text;item.Palette=next.Palette;item.OcrStatus=next.OcrStatus;
                 item.W=next.W;item.H=next.H;item.Size=next.Size;item.Stamp=next.Stamp;
                 if(!item.Manual)item.Category=next.Category;
@@ -191,6 +194,14 @@ partial class Graveyard {
             db.Hidden.RemoveAll(InView);OpenFolder(db.DirectoryPath);
         }),0,10));
         list.Children.Add(At(Txt("Text recognition",16,White,true),0,23,0,6));
+        var indexMath=Btn("\uE9D9",RapidReader.Detector.Unavailable?"Retry math detection":db.PauseMath?"Start math indexing":"Pause math indexing",()=>{
+            if(RapidReader.Detector.Unavailable){RapidReader.Detector.Retry();db.PauseMath=false;}
+            else db.PauseMath=!db.PauseMath;
+            db.Save();IdleStatus();Settings();Enhance();
+        });
+        indexMath.IsEnabled=RapidReader.Detector.Installed;
+        list.Children.Add(At(Paragraph(MathProgress()+"  ·  Ctrl+M opens handwriting search. The detector checks up to six equations per screenshot."),0,6));
+        list.Children.Add(At(indexMath,0,8,0,8));
         string mode=!RapidReader.Installed?"Windows OCR  ·  model pack missing":RapidReader.Unavailable?"Retry PP-OCRv6":db.WindowsOnly?"Windows OCR  ·  enable PP-OCRv6":"PP-OCRv6 enabled  ·  pause";
         var toggle=Btn("\uE9D9",mode,()=>{
             if(RapidReader.Unavailable){RapidReader.Retry();db.WindowsOnly=false;}
