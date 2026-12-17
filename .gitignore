@@ -20,6 +20,7 @@
 !/formula.py
 !/setup-math.ps1
 !/Handwriting.cs
+!/InkSymbols.cs
 !/detect_math.py
 !/preview-libs.ps1
 !/Math-Licenses.md

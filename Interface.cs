@@ -293,6 +293,7 @@ partial class Graveyard : Window {
         long bytes=results.Sum(x=>x.Size);
         string sub=String.Format("{0:N0} screenshot{1}   ·   ",n,n==1?"":"s")+(bytes<1048576?String.Format("{0:N0} KB",bytes/1024.0):String.Format("{0:0.#} MB",bytes/1048576.0));
         if(filter==Dup)sub=copies.Values.Count(x=>x>1)+" exact groups   ·   "+n+" files in view";
+        if(byMath)sub=n+(n==1?" match":" matches")+"   ·   "+MathProgress();
         contents.Children.Add(Banner(filter,sub));
         var sortButton=Click(Stack(true,At(Icon("\uE8CB",Dim,14),0,0,9),Txt(new[]{"Newest first","Oldest first","Largest first"}[sort],13,White,true),At(Icon("\uE70D",Dim,11),10)),SortMenu);
         var layout=Tool(compact?"\uECA5":"\uE80A",()=>{compact=!compact;Rebuild();},compact?"Larger thumbnails":"Smaller thumbnails");
@@ -306,7 +307,7 @@ partial class Graveyard : Window {
         }
         contents.Children.Add(At(Columns(title,pager,0,true),0,16,0,11));
         if(n==0){
-            string empty=byMath?"No matches yet. Try a shorter expression or check indexing in Settings.":terms.Length>0?"No matches. Try a shorter search.":filter==Fav?"Click the heart on a screenshot to save it here.":filter==Dup?"No byte-for-byte duplicates found.":"No screenshots in this album yet.";
+            string empty=byMath?"No matches in the text and equations read so far.":terms.Length>0?"No matches. Try a shorter search.":filter==Fav?"Click the heart on a screenshot to save it here.":filter==Dup?"No byte-for-byte duplicates found.":"No screenshots in this album yet.";
             contents.Children.Add(Align(At(Txt(empty,16,Dim),0,45),CenterX));
         }
         var tiles=new UniformGrid{Columns=columns};

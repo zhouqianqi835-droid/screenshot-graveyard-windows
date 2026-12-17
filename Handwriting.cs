@@ -17,16 +17,19 @@ using XamlMath;
 partial class Graveyard {
     bool inkOpen,inkBusy;
     int inkVersion;
-    readonly DispatcherTimer inkTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(720)};
+    readonly DispatcherTimer inkTimer=new DispatcherTimer();
     EventHandler inkHandler;
     static readonly Dictionary<string,string> Symbols=new Dictionary<string,string>{
         {"times","×"},{"cdot","·"},{"div","÷"},{"pm","±"},{"pi","π"},{"theta","θ"},{"chi","χ"},{"sigma","σ"},
         {"alpha","α"},{"beta","β"},{"gamma","γ"},{"delta","δ"},{"Delta","Δ"},{"omega","ω"},{"mu","μ"},
         {"infty","∞"},{"int","∫"},{"sum","∑"},{"sqrt","√"},{"to","→"},{"partial","∂"},{"leq","≤"},
-        {"geq","≥"},{"neq","≠"},{"approx","≈"},{"lambda","λ"},{"phi","φ"},{"rho","ρ"},{"tau","τ"}
+        {"geq","≥"},{"neq","≠"},{"approx","≈"},{"lambda","λ"},{"phi","φ"},{"rho","ρ"},{"tau","τ"},
+        {"iint","∬"},{"iiint","∭"},{"oint","∮"},{"prod","∏"},{"nabla","∇"}
     };
     static string SimpleMath(string value){
         string s=Regex.Replace(value??"",@"\\(?:left|right|displaystyle|textstyle|quad|qquad)\b|\\[!,;: ]","");
+        s=Regex.Replace(s,@"\\(?:intop|smallint|varint|intopnolimits)(?![a-zA-Z])","∫");
+        s=Regex.Replace(s,@"\\(?:limits|nolimits)(?![a-zA-Z])","");
         s=Regex.Replace(s,@"\\(?:textsc|mathrm|mathit|mathbf|text|operatorname\*?)\s*\{([^{}]*)\}","$1");
         s=Regex.Replace(s,@"\\([a-zA-Z]+)",m=>Symbols.ContainsKey(m.Groups[1].Value)?Symbols[m.Groups[1].Value]:m.Value);
         s=Regex.Replace(s,@"\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}","($1)/($2)");
@@ -68,10 +71,18 @@ partial class Graveyard {
         // Canonicalize simple exponents before looking for nested fractions.
         text=Regex.Replace(text,@"([\^_])\s*\{\s*([a-zA-Z0-9]+)\s*\}","$1$2");
         string key=SimpleMath(text).Replace('−','-').Replace('–','-').Replace('＝','=').Replace('÷','/').Replace("√","sqrt");
+        key=key.Replace("∬","∫∫").Replace("∭","∫∫∫").Replace("⨌","∫∫∫∫").Replace("∯","∮∮").Replace("∰","∮∮∮");
         key=Regex.Replace(key,@"[⁰¹²³⁴⁵⁶⁷⁸⁹]+",m=>"^"+String.Concat(m.Value.Select(c=>Superscripts.IndexOf(c).ToString())));
         key=Regex.Replace(key,@"\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})+)\}\s*\{((?:[^{}]|\{[^{}]*\})+)\}","($1)/($2)");
         key=Regex.Replace(key,@"[\s{}$×·*]","");
         return Regex.Replace(key,@"\(([A-Za-z0-9]+)\)","$1");
+    }
+    static bool ContainsMath(string text,string key){
+        return text.Contains(key)||(key=="∫"&&text.Contains("∮"));
+    }
+    static string DisplaySymbol(string tex){
+        string glyph;
+        return tex.StartsWith("\\")&&Symbols.TryGetValue(tex.Substring(1),out glyph)?glyph:tex;
     }
     static int MathScore(Shot s,string key){
         if(String.IsNullOrEmpty(key))return 0;
@@ -80,16 +91,18 @@ partial class Graveyard {
         foreach(string f in formulas.Split('\n')){
             var canon=MathKey(f);
             if(canon==key)return 4;
-            if(canon.Contains(key))score=3;
+            if(ContainsMath(canon,key))score=3;
             else if(score<2&&canon.Replace('χ','x').Contains(key.Replace('χ','x')))score=2;
         }
         if(score>0)return score;
-        if(key.Length<2)return 0;
+        // A math symbol in normal OCR is useful even when formula detection
+        // missed the region. Avoid matching every word for single Latin letters.
+        if(key.Length==1&&key[0]<128)return 0;
         string raw=s.Title+" "+s.Note+" "+s.Text+" "+s.EnhancedText;
         if(raw.Length==0)return 0;
         if(s.MathRaw!=raw){s.MathRaw=raw;s.MathCanonical=MathKey(raw);}
         string k=s.MathCanonical;
-        if(k.Contains(key))return 2;
+        if(ContainsMath(k,key))return 2;
         if(key.Length>=3&&key.IndexOf('^')>=0&&k.Contains(key.Replace("^","")))return 1;
         return 0;
     }
@@ -122,10 +135,11 @@ partial class Graveyard {
             TileMode=TileMode.Tile,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,22,22),
             ViewboxUnits=BrushMappingMode.Absolute,Viewbox=new Rect(0,0,22,22),Stretch=Stretch.None};
         var grid=Box(null,"Transparent",10);grid.Background=dotted;grid.IsHitTestVisible=false;
-        var empty=Align(Txt("Write an expression here",20,"#8B839F"),CenterX);
+        var empty=Align(Txt("Draw a symbol or an equation",20,"#8B839F"),CenterX);
         empty.IsHitTestVisible=false;
         var white=Box(Layers(grid,pad,empty),"#F9F8FF",10);
-        var state=Txt("Pause after writing to see your equation.",13,Dim);
+        var state=Txt("Quick symbols",13,Dim);
+        var choices=Stack(true);
         var pred=Input("",16);pred.FontFamily=new FontFamily("Consolas");pred.Height=24;
         var source=At(Field(pred),0,9);source.Visibility=Visibility.Collapsed;
         var editLabel=Txt("Edit LaTeX",13,Violet,true);
@@ -139,6 +153,13 @@ partial class Graveyard {
         preview.Padding=Pad(14,11);
         preview.Height=106;
         Action render=()=>{
+            string symbol=DisplaySymbol(pred.Text);
+            if(symbol.Length==1&&Symbols.ContainsValue(symbol)){
+                var glyph=Txt(symbol,48,"#F2EBFF");
+                glyph.FontFamily=new FontFamily("Cambria Math");
+                preview.Child=Align(glyph,CenterX);
+                return;
+            }
             var g=Typeset(pred.Text);
             if(g==null){
                 preview.Child=Align(Txt(String.IsNullOrWhiteSpace(pred.Text)?"Your equation will appear here":"Can’t display this expression. Check Edit LaTeX.",14,Dim),CenterX);
@@ -155,18 +176,38 @@ partial class Graveyard {
         },"#302745","#453861",32,11,"Switch Greek chi and Latin x");
         swap.Visibility=Visibility.Collapsed;
         bool setting=false;
+        string[] quick={@"\int",@"\sum",@"\sqrt",@"\infty",@"\pi",@"\partial"};
+        Action<string[]> suggest=null;
+        suggest=options=>{
+            choices.Children.Clear();
+            foreach(var tex in options){
+                string symbol=DisplaySymbol(tex);
+                bool active=pred.Text==tex;
+                var label=Txt(symbol,22,active?Dark:White);
+                label.FontFamily=new FontFamily("Cambria Math");
+                var button=Click(label,()=>{
+                    inkVersion++;inkTimer.Stop();
+                    setting=true;pred.Text=tex;setting=false;
+                    state.Text="Selected";
+                    suggest(options);
+                },active?Purple:"#302B40",active?"#CEBCFF":"#49405E",32,0,tex);
+                button.Width=44;
+                choices.Children.Add(At(button,7));
+            }
+        };
+        suggest(quick);
         Action submit=()=>{
             string value=pred.Text.Trim();
             if(MathKey(value).Length==0){Toast("Write or type an expression first");return;}
             Dismiss();filter=All;page=0;
-            string next="math:"+value;
+            string next="math:"+DisplaySymbol(value);
             if(search.Text==next)Rebuild();else search.Text=next;
         };
         var find=Btn("\uE721","Search gallery",submit,true);
         var copy=Btn("\uE8C8","Copy LaTeX",()=>Copy(pred.Text.Trim()));
         find.IsEnabled=copy.IsEnabled=false;
         pred.TextChanged+=delegate{
-            if(!setting){inkVersion++;inkTimer.Stop();state.Text="Edited expression";}
+            if(!setting){inkVersion++;inkTimer.Stop();choices.Children.Clear();state.Text="Edited expression";}
             render();
             copy.IsEnabled=find.IsEnabled=!String.IsNullOrWhiteSpace(pred.Text);
             swap.Visibility=pred.Text.Contains(@"\chi")||Regex.IsMatch(pred.Text,@"(?<![a-zA-Z\\])x(?![a-zA-Z])")?Visibility.Visible:Visibility.Collapsed;
@@ -191,12 +232,16 @@ partial class Graveyard {
         };
         var undo=Tool("\uE7A7",()=>restore(history,redo),"Undo");
         var again=Tool("\uE7A6",()=>restore(redo,history),"Redo");
+        bool checkSymbols=false;
         Action restart=()=>{
             inkVersion++;inkTimer.Stop();
             empty.Visibility=pad.Strokes.Count==0?Visibility.Visible:Visibility.Collapsed;
             setting=true;pred.Clear();setting=false;
-            if(pad.Strokes.Count>0){state.Text="Waiting for a pause…";inkTimer.Start();}
-            else state.Text="Draw again or choose Edit LaTeX.";
+            choices.Children.Clear();
+            if(pad.Strokes.Count>0){
+                state.Text="Waiting for a pause…";checkSymbols=true;
+                inkTimer.Interval=TimeSpan.FromMilliseconds(180);inkTimer.Start();
+            }else{state.Text="Quick symbols";suggest(quick);}
         };
         pad.Strokes.StrokesChanged+=delegate{
             if(!restoring){history.Push(last);redo.Clear();last=pad.Strokes.Clone();}
@@ -204,7 +249,33 @@ partial class Graveyard {
         };
         var clear=Click(Txt("Clear",14,Dim,true),()=>{pad.Strokes.Clear();pad.EditingMode=InkCanvasEditingMode.Ink;restart();});
         inkHandler=async (o,e)=>{
-            if(!inkOpen||inkBusy||pad.IsMouseCaptured||pad.IsStylusCaptured)return;
+            if(!inkOpen||pad.IsMouseCaptured||pad.IsStylusCaptured)return;
+            if(checkSymbols){
+                checkSymbols=false;
+                var ranked=InkSymbols.Rank(pad.Strokes);
+                if(ranked.Length>0){
+                    var first=ranked[0];
+                    var options=ranked.Where(m=>m.Error<.19).Select(m=>m.Tex).Take(4).ToList();
+                    if(first.Tex==@"\int"||first.Tex=="S"||first.Tex=="s"){
+                        options=new[]{first.Tex,@"\int","S","s",@"\oint",@"\iint"}.Distinct().ToList();
+                    }else if(pad.Strokes.Count==1){
+                        if(!options.Contains(@"\int"))options.Add(@"\int");
+                    }else if(first.Tex==@"\oint"||first.Tex==@"\iint"||pad.Strokes.GetBounds().Height>1.5*pad.Strokes.GetBounds().Width){
+                        options.Add(@"\int");
+                    }
+                    if(first.Error<.095){
+                        inkTimer.Stop();
+                        setting=true;pred.Text=first.Tex;setting=false;
+                        state.Text="Suggestions";
+                        suggest(options.ToArray());
+                        return;
+                    }
+                    if(options.Count>0)suggest(options.ToArray());
+                }
+                inkTimer.Interval=TimeSpan.FromMilliseconds(540);
+                return;
+            }
+            if(inkBusy)return;
             inkTimer.Stop();
             int version=inkVersion;
             var image=InkImage(pad.Strokes);
@@ -218,14 +289,15 @@ partial class Graveyard {
                 if(String.IsNullOrWhiteSpace(result)){state.Text="Couldn’t read that. Redraw or use Edit LaTeX.";return;}
                 result=Regex.Replace(result,@"\\(?:textsc|mathrm|mathit|mathbf)\{([a-zA-Z0-9+\-= ]+)\}","$1");
                 result=Regex.Replace(result,@"\\chi(?![A-Za-z])","x");
+                result=Regex.Replace(result,@"^\\(?:overbrace|underbrace|overline|underline)\s*\{\s*(\\(?:i{1,3}nt|oint|sum|prod))\s*\}$","$1");
                 setting=true;pred.Text=result;setting=false;
-                state.Text="Recognized equation";
+                state.Text=choices.Children.Count>0?"Other choices":"Recognized equation";
             }finally{inkBusy=false;if(!inkOpen)RapidReader.Ink.Stop();}
         };
         inkTimer.Tick+=inkHandler;
         var tools=Columns(Stack(true,pen,At(erase,8)),Stack(true,undo,again,At(clear,7)),0,true);
         var footer=Columns(At(Txt(MathProgress(),12,Dim),0,0,8),Stack(true,copy,At(find,9)),0,true);
-        var content=Stack(false,tools,At(white,0,12,0,9),Columns(state,Stack(true,swap,edit),0,true),At(preview,0,5),source,At(footer,0,16));
+        var content=Stack(false,tools,At(white,0,12,0,9),Columns(Columns(At(state,0,0,7),choices,0),Stack(true,swap,edit),0,true),At(preview,0,5),source,At(footer,0,16));
         Modal("Draw math to search",content,740);
         pad.Focus();
     }
