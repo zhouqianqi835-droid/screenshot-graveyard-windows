@@ -24,14 +24,34 @@ partial class Graveyard {
         {"alpha","α"},{"beta","β"},{"gamma","γ"},{"delta","δ"},{"Delta","Δ"},{"omega","ω"},{"mu","μ"},
         {"infty","∞"},{"int","∫"},{"sum","∑"},{"sqrt","√"},{"to","→"},{"partial","∂"},{"leq","≤"},
         {"geq","≥"},{"neq","≠"},{"approx","≈"},{"lambda","λ"},{"phi","φ"},{"rho","ρ"},{"tau","τ"},
-        {"iint","∬"},{"iiint","∭"},{"oint","∮"},{"prod","∏"},{"nabla","∇"}
+        {"iint","∬"},{"iiint","∭"},{"oint","∮"},{"prod","∏"},{"nabla","∇"},
+        {"epsilon","ϵ"},{"varepsilon","ε"},{"zeta","ζ"},{"eta","η"},{"iota","ι"},{"kappa","κ"},{"nu","ν"},
+        {"xi","ξ"},{"upsilon","υ"},{"varphi","ϕ"},{"psi","ψ"},{"Gamma","Γ"},{"Theta","Θ"},{"Lambda","Λ"},
+        {"Xi","Ξ"},{"Pi","Π"},{"Sigma","Σ"},{"Phi","Φ"},{"Psi","Ψ"},{"Omega","Ω"},
+        {"mp","∓"},{"sim","∼"},{"equiv","≡"},{"propto","∝"},{"oplus","⊕"},{"otimes","⊗"},
+        {"perp","⊥"},{"parallel","∥"},{"angle","∠"},{"forall","∀"},{"exists","∃"},{"neg","¬"},
+        {"land","∧"},{"lor","∨"},{"in","∈"},{"notin","∉"},{"subset","⊂"},{"supset","⊃"},
+        {"subseteq","⊆"},{"supseteq","⊇"},{"cup","∪"},{"cap","∩"},{"emptyset","∅"},
+        {"therefore","∴"},{"because","∵"},{"leftarrow","←"},{"leftrightarrow","↔"},
+        {"Rightarrow","⇒"},{"Leftarrow","⇐"},{"Leftrightarrow","⇔"},{"uparrow","↑"},{"downarrow","↓"},{"mapsto","↦"}
+    };
+    static readonly Dictionary<string,string> Aliases=new Dictionary<string,string>{
+        {"le","≤"},{"ge","≥"},{"ne","≠"},{"lt","<"},{"gt",">"},{"rightarrow","→"},{"longrightarrow","→"},
+        {"longleftarrow","←"},{"gets","←"},{"implies","⇒"},{"iff","⇔"},{"Longrightarrow","⇒"},
+        {"wedge","∧"},{"vee","∨"},{"lnot","¬"},{"varnothing","∅"},{"notin","∉"},{"infinity","∞"},
+        {"leqslant","≤"},{"geqslant","≥"},{"vartheta","θ"},{"varrho","ρ"},{"varsigma","σ"},{"mid","∣"}
     };
     static string SimpleMath(string value){
         string s=Regex.Replace(value??"",@"\\(?:left|right|displaystyle|textstyle|quad|qquad)\b|\\[!,;: ]","");
         s=Regex.Replace(s,@"\\(?:intop|smallint|varint|intopnolimits)(?![a-zA-Z])","∫");
         s=Regex.Replace(s,@"\\(?:limits|nolimits)(?![a-zA-Z])","");
         s=Regex.Replace(s,@"\\(?:textsc|mathrm|mathit|mathbf|text|operatorname\*?)\s*\{([^{}]*)\}","$1");
-        s=Regex.Replace(s,@"\\([a-zA-Z]+)",m=>Symbols.ContainsKey(m.Groups[1].Value)?Symbols[m.Groups[1].Value]:m.Value);
+        s=Regex.Replace(s,@"\\([a-zA-Z]+)",m=>{
+            string name=m.Groups[1].Value,glyph;
+            return Symbols.TryGetValue(name,out glyph)||Aliases.TryGetValue(name,out glyph)?glyph:m.Value;
+        });
+        s=s.Replace("<=>","⇔").Replace("<->","↔").Replace("->","→").Replace("<-","←")
+            .Replace("=>","⇒").Replace("<=","≤").Replace(">=","≥").Replace("!=","≠").Replace("~","∼");
         s=Regex.Replace(s,@"\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}","($1)/($2)");
         s=Regex.Replace(s,@"\\[dt]?frac(\d)(\d)","$1/$2");
         return s.Trim();
@@ -70,11 +90,14 @@ partial class Graveyard {
         if(String.IsNullOrWhiteSpace(text))return "";
         // Canonicalize simple exponents before looking for nested fractions.
         text=Regex.Replace(text,@"([\^_])\s*\{\s*([a-zA-Z0-9]+)\s*\}","$1$2");
-        string key=SimpleMath(text).Replace('−','-').Replace('–','-').Replace('＝','=').Replace('÷','/').Replace("√","sqrt");
+        string key=SimpleMath(text).Replace('−','-').Replace('–','-').Replace('＝','=').Replace('÷','/').Replace("√","sqrt")
+            .Replace('ϵ','ε').Replace('ϕ','φ').Replace('ϑ','θ').Replace('∏','Π').Replace('∑','Σ');
         key=key.Replace("∬","∫∫").Replace("∭","∫∫∫").Replace("⨌","∫∫∫∫").Replace("∯","∮∮").Replace("∰","∮∮∮");
         key=Regex.Replace(key,@"[⁰¹²³⁴⁵⁶⁷⁸⁹]+",m=>"^"+String.Concat(m.Value.Select(c=>Superscripts.IndexOf(c).ToString())));
         key=Regex.Replace(key,@"\\[dt]?frac\s*\{((?:[^{}]|\{[^{}]*\})+)\}\s*\{((?:[^{}]|\{[^{}]*\})+)\}","($1)/($2)");
-        key=Regex.Replace(key,@"[\s{}$×·*]","");
+        key=Regex.Replace(key,@"[\s{}$]","");
+        if(key=="×"||key=="·"||key=="*")return "×";
+        key=Regex.Replace(key,@"[×·*]","");
         return Regex.Replace(key,@"\(([A-Za-z0-9]+)\)","$1");
     }
     static bool ContainsMath(string text,string key){
@@ -87,6 +110,11 @@ partial class Graveyard {
     static int MathScore(Shot s,string key){
         if(String.IsNullOrEmpty(key))return 0;
         string formulas=(s.Formulas??"")+"\n"+(s.FoundMath??"");
+        string raw=s.Title+" "+s.Note+" "+s.Text+" "+s.EnhancedText;
+        if(key=="×"){
+            if(Regex.IsMatch(formulas,@"[×·*]|\\(?:times|cdot)(?![a-zA-Z])"))return 3;
+            return Regex.IsMatch(raw,@"[×·]|\\(?:times|cdot)(?![a-zA-Z])")?2:0;
+        }
         int score=0;
         foreach(string f in formulas.Split('\n')){
             var canon=MathKey(f);
@@ -97,8 +125,10 @@ partial class Graveyard {
         if(score>0)return score;
         // A math symbol in normal OCR is useful even when formula detection
         // missed the region. Avoid matching every word for single Latin letters.
-        if(key.Length==1&&key[0]<128)return 0;
-        string raw=s.Title+" "+s.Note+" "+s.Text+" "+s.EnhancedText;
+        if(key.Length==1&&key[0]<128){
+            if(Char.IsLetterOrDigit(key[0]))return 0;
+            return ContainsMath(SimpleMath((s.Text??"")+" "+s.EnhancedText+" "+s.Note).Replace('÷','/').Replace('−','-'),key)?1:0;
+        }
         if(raw.Length==0)return 0;
         if(s.MathRaw!=raw){s.MathRaw=raw;s.MathCanonical=MathKey(raw);}
         string k=s.MathCanonical;
@@ -138,6 +168,17 @@ partial class Graveyard {
         var empty=Align(Txt("Draw a symbol or an equation",20,"#8B839F"),CenterX);
         empty.IsHitTestVisible=false;
         var white=Box(Layers(grid,pad,empty),"#F9F8FF",10);
+        var symbols=Stack(false);
+        var library=Box(Scroll(symbols),"#211D30",10,"#39304F");
+        library.Height=pad.Height;library.Padding=Pad(10,6);library.Visibility=Visibility.Collapsed;
+        var toggleLabel=Txt("Symbols",14,Violet,true);
+        Action<bool> browse=open=>{
+            library.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+            toggleLabel.Text=open?"Back to pen":"Symbols";
+            if(!open)pad.Focus();
+        };
+        var browseButton=Click(Stack(true,At(Txt("Ω",17,Violet),0,0,7),toggleLabel),
+            ()=>browse(library.Visibility!=Visibility.Visible),"#302B40","#49405E",39,13);
         var state=Txt("Quick symbols",13,Dim);
         var choices=Stack(true);
         var pred=Input("",16);pred.FontFamily=new FontFamily("Consolas");pred.Height=24;
@@ -178,6 +219,13 @@ partial class Graveyard {
         bool setting=false;
         string[] quick={@"\int",@"\sum",@"\sqrt",@"\infty",@"\pi",@"\partial"};
         Action<string[]> suggest=null;
+        Action<string,string[]> select=(tex,options)=>{
+            inkVersion++;inkTimer.Stop();
+            setting=true;pred.Text=tex;setting=false;
+            state.Text="Selected";
+            suggest(options);
+            browse(false);
+        };
         suggest=options=>{
             choices.Children.Clear();
             foreach(var tex in options){
@@ -185,17 +233,36 @@ partial class Graveyard {
                 bool active=pred.Text==tex;
                 var label=Txt(symbol,22,active?Dark:White);
                 label.FontFamily=new FontFamily("Cambria Math");
-                var button=Click(label,()=>{
-                    inkVersion++;inkTimer.Stop();
-                    setting=true;pred.Text=tex;setting=false;
-                    state.Text="Selected";
-                    suggest(options);
-                },active?Purple:"#302B40",active?"#CEBCFF":"#49405E",32,0,tex);
+                var button=Click(label,()=>select(tex,options),active?Purple:"#302B40",active?"#CEBCFF":"#49405E",32,0,tex);
                 button.Width=44;
                 choices.Children.Add(At(button,7));
             }
         };
         suggest(quick);
+        var vocabulary=InkSymbols.Vocabulary();
+        Action<string,Func<string,bool>> group=(name,test)=>{
+            var entries=vocabulary.Where(test).ToArray();
+            var row=new WrapPanel();
+            foreach(var tex in entries){
+                var label=Txt(DisplaySymbol(tex),22,White);
+                label.FontFamily=new FontFamily("Cambria Math");
+                var tile=Click(label,()=>select(tex,new[]{tex}.Concat(entries).Distinct().Take(6).ToArray()),"#322D44","#544969",34,0,tex);
+                tile.Width=39;
+                row.Children.Add(At(tile,0,0,4,4));
+            }
+            symbols.Children.Add(At(Columns(Align(Txt(name,13,Violet,true),LeftSide,VerticalAlignment.Top),row,94),3,6));
+        };
+        string operators="∫∬∭∮∂∑∏√∞∇";
+        string sets="∈∉⊂⊃⊆⊇∪∩∅∀∃¬∧∨∴∵";
+        string arrows="→←↔⇒⇐⇔↑↓↦";
+        Func<string,bool> greek=t=>Regex.IsMatch(DisplaySymbol(t),@"^[\u0370-\u03ff]$");
+        group("Calculus",t=>operators.Contains(DisplaySymbol(t)));
+        group("Greek",greek);
+        group("Sets & logic",t=>sets.Contains(DisplaySymbol(t)));
+        group("Arrows",t=>arrows.Contains(DisplaySymbol(t)));
+        group("Operators",t=>!greek(t)&&!(operators+sets+arrows).Contains(DisplaySymbol(t))&&!Char.IsLetterOrDigit(DisplaySymbol(t)[0]));
+        group("Digits",t=>Char.IsDigit(t[0]));
+        group("Variables",t=>Char.IsLetter(t[0]));
         Action submit=()=>{
             string value=pred.Text.Trim();
             if(MathKey(value).Length==0){Toast("Write or type an expression first");return;}
@@ -255,22 +322,15 @@ partial class Graveyard {
                 var ranked=InkSymbols.Rank(pad.Strokes);
                 if(ranked.Length>0){
                     var first=ranked[0];
-                    var options=ranked.Where(m=>m.Error<.19).Select(m=>m.Tex).Take(4).ToList();
-                    if(first.Tex==@"\int"||first.Tex=="S"||first.Tex=="s"){
-                        options=new[]{first.Tex,@"\int","S","s",@"\oint",@"\iint"}.Distinct().ToList();
-                    }else if(pad.Strokes.Count==1){
-                        if(!options.Contains(@"\int"))options.Add(@"\int");
-                    }else if(first.Tex==@"\oint"||first.Tex==@"\iint"||pad.Strokes.GetBounds().Height>1.5*pad.Strokes.GetBounds().Width){
-                        options.Add(@"\int");
-                    }
-                    if(first.Error<.095){
+                    var options=InkSymbols.Suggestions(ranked);
+                    if(first.Error<.087){
                         inkTimer.Stop();
                         setting=true;pred.Text=first.Tex;setting=false;
                         state.Text="Suggestions";
-                        suggest(options.ToArray());
+                        suggest(options);
                         return;
                     }
-                    if(options.Count>0)suggest(options.ToArray());
+                    if(options.Length>0)suggest(options);
                 }
                 inkTimer.Interval=TimeSpan.FromMilliseconds(540);
                 return;
@@ -295,9 +355,10 @@ partial class Graveyard {
             }finally{inkBusy=false;if(!inkOpen)RapidReader.Ink.Stop();}
         };
         inkTimer.Tick+=inkHandler;
-        var tools=Columns(Stack(true,pen,At(erase,8)),Stack(true,undo,again,At(clear,7)),0,true);
+        pen.Click+=delegate{browse(false);};erase.Click+=delegate{browse(false);};clear.Click+=delegate{browse(false);};
+        var tools=Columns(Stack(true,pen,At(erase,8),At(browseButton,8)),Stack(true,undo,again,At(clear,7)),0,true);
         var footer=Columns(At(Txt(MathProgress(),12,Dim),0,0,8),Stack(true,copy,At(find,9)),0,true);
-        var content=Stack(false,tools,At(white,0,12,0,9),Columns(Columns(At(state,0,0,7),choices,0),Stack(true,swap,edit),0,true),At(preview,0,5),source,At(footer,0,16));
+        var content=Stack(false,tools,At(Layers(white,library),0,12,0,9),Columns(Columns(At(state,0,0,7),choices,0),Stack(true,swap,edit),0,true),At(preview,0,5),source,At(footer,0,16));
         Modal("Draw math to search",content,740);
         pad.Focus();
     }

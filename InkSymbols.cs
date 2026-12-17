@@ -7,7 +7,7 @@ using System.Windows.Ink;
 // Compare the actual pen paths before rasterizing the pad for equation OCR.
 // Every example uses its own coordinate system. Keep the aspect ratio so
 // that a tall integral and a round S remain distinguishable.
-static class InkSymbols {
+static partial class InkSymbols {
     internal class Match {
         internal string Tex;
         internal double Error;
@@ -15,13 +15,15 @@ static class InkSymbols {
     class Example {
         internal string Tex;
         internal Point[][] Paths;
+        internal Shape Shape;
     }
     const int Samples=32;
     static readonly List<Example> examples=new List<Example>();
     static void Add(string tex,params int[][] paths){
         var points=paths.Select(p=>Enumerable.Range(0,p.Length/2)
             .Select(i=>new Point(p[i*2],p[i*2+1])).ToArray()).ToArray();
-        examples.Add(new Example{Tex=tex,Paths=Normalize(points)});
+        var pathsNormalized=Normalize(points);
+        examples.Add(new Example{Tex=tex,Paths=pathsNormalized,Shape=new Shape(pathsNormalized)});
     }
     static InkSymbols(){
         var integral=new[]{40,7,36,1,30,0,25,5,22,18,19,55,15,87,11,97,6,100,0,94};
@@ -63,6 +65,8 @@ static class InkSymbols {
         Add("f",integral,new[]{3,43,39,43});
         Add(@"\oint",integral,new[]{20,33,6,37,1,51,6,65,20,69,34,65,39,51,34,37,20,33});
         Add(@"\iint",integral,integral.Select((n,i)=>i%2==0?n+32:n).ToArray());
+        Add(@"\iiint",integral,integral.Select((n,i)=>i%2==0?n+32:n).ToArray(),integral.Select((n,i)=>i%2==0?n+64:n).ToArray());
+        MoreExamples();
     }
     // Sample at equal distances along each stroke, independent of pen speed.
     static Point[][] Normalize(Point[][] paths){
@@ -76,7 +80,11 @@ static class InkSymbols {
             var path=paths[i];
             var lengths=new double[path.Length];
             for(int j=1;j<path.Length;j++)lengths[j]=lengths[j-1]+(path[j]-path[j-1]).Length;
-            if(lengths.Last()<size*.06)return null;
+            if(lengths.Last()<size*.025){
+                var dot=path[0]-center;
+                result[i]=Enumerable.Repeat(new Point(dot.X/size,dot.Y/size),Samples).ToArray();
+                continue;
+            }
             var samples=result[i]=new Point[Samples];
             int end=1;
             for(int j=0;j<Samples;j++){
@@ -89,7 +97,37 @@ static class InkSymbols {
         }
         return result;
     }
-    // At most three strokes. Try both pen directions and every stroke order.
+    // Compare the whole outline too. This handles pen lifts, joined strokes
+    // and loops started at a different point. Sample occupied cells once
+    // so a slowly drawn curve does not outweigh the rest of the symbol.
+    class Shape {
+        const int Side=29;
+        readonly int[] cells;
+        readonly double[] distances=new double[Side*Side];
+        static int Cell(double n){return Math.Min(Side-1,Math.Max(0,(int)Math.Round((n+.5)*(Side-1))));}
+        internal Shape(Point[][] paths){
+            cells=paths.SelectMany(p=>p).Select(p=>Cell(p.Y)*Side+Cell(p.X)).Distinct().ToArray();
+            for(int i=0;i<distances.Length;i++){
+                int nearest=2*Side*Side;
+                foreach(int c in cells){
+                    int x=i%Side-c%Side,y=i/Side-c/Side;
+                    nearest=Math.Min(nearest,x*x+y*y);
+                }
+                distances[i]=Math.Sqrt(nearest)/(Side-1);
+            }
+        }
+        double To(Shape other){
+            double sum=0,max=0;
+            foreach(int c in cells){
+                double d=other.distances[c];
+                sum+=d;
+                max=Math.Max(max,d);
+            }
+            return .8*sum/cells.Length+.2*max;
+        }
+        internal double Difference(Shape other){return (To(other)+other.To(this))/2;}
+    }
+    // Try both pen directions and every stroke order for short examples.
     static double Distance(Point[][] input,Point[][] example,int index,int used){
         if(index==input.Length)return 0;
         double best=Double.PositiveInfinity;
@@ -104,12 +142,52 @@ static class InkSymbols {
         }
         return best;
     }
+    static double Score(Point[][] input,Shape shape,Example ex){
+        double outline=shape.Difference(ex.Shape);
+        int lifts=Math.Abs(input.Length-ex.Paths.Length);
+        double visual=1.45*outline+.009*Math.Min(3,lifts);
+        if(lifts!=0||input.Length>3)return visual;
+        double path=Distance(input,ex.Paths,0,0)/input.Length;
+        return Math.Min(visual,.67*path+.33*outline);
+    }
     internal static Match[] Rank(StrokeCollection ink){
-        if(ink.Count<1||ink.Count>3)return new Match[0];
+        if(ink.Count<1||ink.Count>5)return new Match[0];
         var input=Normalize(ink.Select(s=>s.StylusPoints.Select(p=>new Point(p.X,p.Y)).ToArray()).ToArray());
         if(input==null)return new Match[0];
-        return examples.Where(e=>e.Paths.Length==input.Length)
-            .Select(e=>new Match{Tex=e.Tex,Error=Distance(input,e.Paths,0,0)/input.Length})
+        var shape=new Shape(input);
+        // Use the operator as the default for indistinguishable capital letters.
+        var ranked=examples.Select(e=>new Match{Tex=e.Tex,Error=Score(input,shape,e)+(e.Tex==@"\Sigma" ? .012 : 0)})
             .OrderBy(m=>m.Error).GroupBy(m=>m.Tex).Select(g=>g.First()).ToArray();
+        // A gap between left and right groups usually means several symbols.
+        // Let the equation reader handle these even if their outline looks familiar.
+        string best=ranked[0].Tex;
+        if(best!=@"\parallel"&&best!=@"\therefore"&&best!=@"\because"&&best!=@"\iint"&&best!=@"\iiint"){
+            double right=double.NegativeInfinity;
+            foreach(var path in input.OrderBy(p=>p.Min(q=>q.X))){
+                double left=path.Min(p=>p.X);
+                if(!Double.IsNegativeInfinity(right)&&left-right>.115)return new Match[0];
+                right=Math.Max(right,path.Max(p=>p.X));
+            }
+        }
+        return ranked;
+    }
+    internal static string[] Vocabulary(){
+        return examples.Select(e=>e.Tex).Distinct().ToArray();
+    }
+    // Always keep lookalikes accessible even if one drawing style scores poorly.
+    static readonly string[] families={
+        @"\int S s \oint \iint", @"\sum \Sigma", @"\prod \Pi \pi", @"\theta \Theta 0",
+        @"\times x \chi", @"\phi \varphi \Phi \emptyset", @"\epsilon \varepsilon \in",
+        @"\land \Lambda", @"\lor v \nu", @"\alpha a", @"\rho p", @"\beta b",
+        @"\psi \Psi", @"\omega w", @"\cup u", @"\equiv \Xi", @"\iint \iiint \int",
+        @"\to \Rightarrow \mapsto", @"\leftarrow \Leftarrow", @"\leftrightarrow \Leftrightarrow",
+        @"\partial \delta", @"1 l \int", @"\gamma y", @"\infty \propto"
+    };
+    internal static string[] Suggestions(Match[] ranked){
+        if(ranked.Length==0||ranked[0].Error>.12)return new string[0];
+        string first=ranked[0].Tex;
+        var relatives=families.Select(g=>g.Split(' ')).Where(g=>g.Contains(first)).SelectMany(g=>g);
+        var near=ranked.Where(m=>m.Error<.15).Select(m=>m.Tex);
+        return near.Take(2).Concat(relatives).Concat(near).Distinct().Take(6).ToArray();
     }
 }

@@ -33,7 +33,9 @@ Review and correct the LaTeX before copying. Use **Save** to attach a searchable
 
 Click **Draw math** or press **Ctrl+M**. Draw a symbol with a mouse or pen, then pause briefly. Choose the intended symbol from the suggestions and press **Search gallery**. For example, if you draw a tall S, you can choose ∫ to find equations containing an integral, including double and contour integrals. Common symbols are also available on the empty pad.
 
-The pad checks short pen paths against local symbol examples in both directions. It recognizes a limited set of symbols and can confuse similar handwriting. For longer expressions or uncertain matches it uses the local math models above. Keep drawing to replace a suggestion with the prediction for the full expression. Use **Edit LaTeX** to type or correct an expression and see changes as you type. **Copy LaTeX** copies the source even when the preview cannot display a command.
+The pad recognizes 128 individual symbols, including Greek letters, digits, common variables, arrows, set notation, logic and calculus. It compares pen paths and overall shape against built-in examples. Similar symbols such as ψ and Ψ can be ambiguous. Choose a suggestion or open **Symbols** to browse the full list and replace the prediction. **Back to pen** restores your drawing.
+
+Keep drawing to replace a suggestion with the prediction for the full expression. For longer expressions or uncertain matches the pad uses the local math models above. Use **Edit LaTeX** to type or correct an expression and see changes as you type. **Copy LaTeX** copies the source even when the preview cannot display a command.
 
 Review ambiguous symbols such as x and Greek chi. Click **Search gallery** to search all pictures in the selected folder. You can also type a query such as `math:x^2+y^2` directly. The matcher tolerates some spacing, superscript and formatting differences. It does not solve equations or prove algebraic equivalence.
 

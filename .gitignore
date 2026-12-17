@@ -21,6 +21,7 @@
 !/setup-math.ps1
 !/Handwriting.cs
 !/InkSymbols.cs
+!/MathStrokes.cs
 !/detect_math.py
 !/preview-libs.ps1
 !/Math-Licenses.md
