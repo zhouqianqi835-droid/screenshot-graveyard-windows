@@ -269,7 +269,13 @@ partial class Graveyard : Window {
         var terms=Regex.Split(search.Text.Trim(),@"\s+").Where(x=>x.Length>0).ToArray();
         IEnumerable<Shot> q=visible.Where(x=>filter==All||(filter==Fav&&x.Star)||(filter==Dup&&copies[x.Hash]>1)||filter==x.Category);
         bool byMath=search.Text.StartsWith("math:",StringComparison.OrdinalIgnoreCase);
-        string query=byMath?MathKey(search.Text.Substring(5)):"";
+        string mathText=byMath?search.Text.Substring(5):"";
+        int wordsAt=mathText.IndexOf(" words:",StringComparison.OrdinalIgnoreCase);
+        string query=MathKey(wordsAt<0?mathText:mathText.Substring(0,wordsAt));
+        if(wordsAt>=0){
+            var words=Regex.Split(mathText.Substring(wordsAt+7),@"\s+").Where(w=>w.Length>0).ToArray();
+            q=q.Where(s=>{var value=s.Search;return words.All(w=>value.IndexOf(w,StringComparison.OrdinalIgnoreCase)>=0);});
+        }
         if(!byMath&&terms.Length>0)q=q.Where(s=>{var value=s.Search;return terms.All(t=>value.IndexOf(t,StringComparison.OrdinalIgnoreCase)>=0);});
         if(sort==0)q=q.OrderByDescending(x=>x.Stamp);else if(sort==1)q=q.OrderBy(x=>x.Stamp);else q=q.OrderByDescending(x=>x.Size);
         if(byMath)q=q.Select(s=>new{shot=s,score=MathScore(s,query)}).Where(m=>m.score>0).OrderByDescending(m=>m.score).Select(m=>m.shot);
