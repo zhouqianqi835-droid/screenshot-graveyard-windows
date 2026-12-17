@@ -1,4 +1,4 @@
-param([switch]$TestInk)
+param([switch]$TestInk,[string]$BundleDirectory)
 $ErrorActionPreference = "Stop"
 $net="$env:windir\Microsoft.NET\Framework64\v4.0.30319"
 $meta="$env:windir\System32\WinMetadata"
@@ -8,6 +8,10 @@ $src=(Get-ChildItem $PSScriptRoot -Filter *.cs).FullName
 $argsList=@('/target:winexe',"/out:$PSScriptRoot\Screenshot Graveyard.exe","/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\ghost.ico")
 if($TestInk){
     $argsList=@('/target:exe',"/out:$PSScriptRoot\InkChecks.exe",'/define:INK_TESTS','/main:InkChecks')
+}
+if($BundleDirectory){
+    $src+=@("$PSScriptRoot\release\Bundled.cs")
+    $argsList=@('/target:winexe','/platform:x64','/main:BundledApp',"/out:$BundleDirectory\Screenshot Graveyard.exe","/win32manifest:$PSScriptRoot\app.manifest","/win32icon:$PSScriptRoot\ghost.ico")
 }
 & "$PSScriptRoot\preview-libs.ps1" -Destination $PSScriptRoot
 $refs+=@("/r:$PSScriptRoot\WpfMath.dll","/r:$PSScriptRoot\XamlMath.Shared.dll")

@@ -220,7 +220,7 @@ partial class Graveyard {
         lang.ToolTip="Click to cycle through installed languages";
         list.Children.Add(At(Stack(true,lang,At(Btn("\uE72C","Rescan folder",()=>{if(!busy){Dismiss();Sync(true,true);}else Toast("A scan is running");}),10)),0,12));
         list.Children.Add(At(Txt("Privacy & storage",16,White,true),0,24,0,6));
-        list.Children.Add(Paragraph("Text, notes, paths and previews are stored unencrypted in “Graveyard data” beside this app. Keep this folder private. Previously opened folders keep their search cache."));
+        list.Children.Add(Paragraph("Text, notes, paths and previews are stored unencrypted in the local “Graveyard data” folder. Use Open data folder below to find it. Keep this folder private. Previously opened folders keep their search cache."));
         list.Children.Add(At(Btn("\uE8B7","Open data folder",()=>Process.Start("explorer.exe","\""+Library.Root+"\"")),0,12));
         list.Children.Add(At(Paragraph("Ctrl K   Search     ·     Ctrl O   Choose folder\n←  →   Browse     ·     F   Favorite     ·     Esc   Close"),0,22));
         Modal("Settings",list,530);

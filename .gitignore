@@ -10,6 +10,12 @@
 !/Viewer.cs
 !/app.manifest
 !/build.ps1
+!/release/
+!/release/Launcher.cs
+!/release/Bundled.cs
+!/release/package.ps1
+!/release/pack.py
+!/release/NOTICE.txt
 !/ghost.ico
 !/RapidReader.cs
 !/Enhance.cs

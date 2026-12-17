@@ -1,0 +1,20 @@
+Screenshot Graveyard for Windows
+
+The bundled Python runtime includes its license in OCR Engine/LICENSE.txt.
+Python dependency versions are listed in OCR Engine/ocr-requirements.txt.
+Package licenses and notices are in OCR Engine/packages, including the
+corresponding .dist-info directories.
+
+RapidOCR is copyright the RapidOCR Authors. PP-OCRv6 detection and recognition
+weights are copyright Baidu and/or the applicable PaddleOCR rights holders.
+See rapidocr-3.10.1.dist-info/licenses for the Apache-2.0 license and
+MODEL_LICENSES.md. https://github.com/RapidAI/RapidOCR
+
+Pix2Text MFR and MFD 1.5 are credited to BreezeDeus.
+See OCR Engine/math/LICENSE.txt for the MIT license.
+https://huggingface.co/breezedeus/pix2text-mfr-1.5
+https://huggingface.co/breezedeus/pix2text-mfd-1.5
+
+WpfMath and XamlMath.Shared licenses are in Math-Licenses.md.
+On computers without the required C++ runtime the launcher offers an
+optional app-local download of the msvc-runtime package from PyPI.

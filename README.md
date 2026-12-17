@@ -2,9 +2,19 @@
 
 A Windows gallery that lets you find a screenshot by a word you remember seeing in it. Choose a picture folder and start browsing while Windows reads the text in the background.
 
+**[Download Screenshot Graveyard for Windows x64](https://github.com/zhouqianqi835-droid/screenshot-graveyard-windows/releases/latest/download/Screenshot-Graveyard-Windows-x64.exe)** (305 MB) · [Release notes and checksum](https://github.com/zhouqianqi835-droid/screenshot-graveyard-windows/releases/latest)
+
+1. Save the EXE somewhere you want to keep it and double-click it. Use the same file to open the app again.
+2. On first launch, allow about 510 MB of extra space for the app and offline models under `%LOCALAPPDATA%\Screenshot Graveyard`. The gallery cache grows separately.
+3. Press **Ctrl+O** or drop a picture folder onto the gallery. You can browse while the app indexes your images in place.
+
+The download includes the Python runtime, enhanced text recognition and equation models. You can skip all build and setup scripts. No API key or administrator access is required.
+
+Use Windows 10 or 11 x64 with .NET Framework 4.8 and Windows OCR support. The EXE is unsigned, so Windows SmartScreen may show a warning. If the Microsoft C++ runtime is missing, the launcher offers to download about 2 MB from PyPI into the app folder and verifies its SHA-256 checksum. You can decline and use Windows OCR.
+
 > **Draw Math is experimental.** Handwriting recognition, equation search and the box editor can misread symbols or miss matches. Check the preview before searching or copying LaTeX.
 
-## Build and run
+## Build from source (optional)
 
 Use a writable directory on 64-bit Windows 10 or 11 with .NET Framework 4.8, Windows PowerShell and Windows OCR support. From the repository directory, run the following in PowerShell.
 
@@ -15,7 +25,7 @@ Use a writable directory on 64-bit Windows 10 or 11 with .NET Framework 4.8, Win
 
 The build uses the Windows .NET Framework compiler and local Windows metadata. The first build downloads WpfMath and XamlMath.Shared 2.1.0 from NuGet and checks their SHA-256 hashes. Keep both DLLs and Math-Licenses.md beside the executable. The equation preview runs offline and needs no API key.
 
-## Optional higher-accuracy OCR
+### Add higher-accuracy OCR to a source build
 
 For the local second pass, install [uv](https://github.com/astral-sh/uv) and run **.\setup-ocr.ps1** from the repository once. This downloads a private copy of the Python runtime and pinned packages, including [RapidOCR](https://github.com/RapidAI/RapidOCR) and the [PP-OCRv6 Small models](https://github.com/PaddlePaddle/PaddleOCR). Keep the resulting **OCR Engine** directory beside the executable. The worker verifies both model hashes before use. The gallery still runs using Windows alone if this directory is missing.
 
@@ -23,9 +33,22 @@ Windows OCR provides the first result. The second pass starts automatically in t
 
 The worker runs on the CPU and receives pixels over a local pipe. It needs no network connection at runtime. Its Python audit hook rejects outgoing socket connections and ONNX Runtime telemetry is disabled. Both text versions live in the same private cache.
 
-## Read a formula
+### Add equation recognition to a source build
 
 After the OCR setup, run **.\setup-math.ps1** once to add [Pix2Text-MFR 1.5](https://huggingface.co/breezedeus/pix2text-mfr-1.5) and [Pix2Text-MFD 1.5](https://huggingface.co/breezedeus/pix2text-mfd-1.5) from the [Pix2Text project](https://github.com/breezedeus/Pix2Text). This installs approximately 200 MB of models. If you previously installed the manual equation reader, run the math setup again to add the detector.
+
+### Package a single EXE
+
+With uv installed, run this from the repository in PowerShell. The script builds the app and fetches the runtime and models in a fresh directory. Keep personal files out of the staging directory.
+
+```powershell
+$stage = Join-Path $env:TEMP ("graveyard-" + [guid]::NewGuid())
+.\release\package.ps1 -Stage $stage
+```
+
+Run `Screenshot-Graveyard-Windows-x64.exe --verify` from an empty writable folder to test extraction, window layout and recognition on synthetic text and math. The test leaves a `check-*` directory with the extracted app and its test report.
+
+## Read a formula
 
 Open a picture and press **M** or click **Read equation**. Drag around one printed equation, including its limits, fraction bars and exponents. Use **100%** for small symbols. Choose **Read whole image** only if the picture already contains just one equation.
 
@@ -69,6 +92,8 @@ Supported formats include PNG, JPEG, BMP, GIF and TIFF. Text recognition can mis
 
 ## Privacy
 
-The app reads pictures in place. It does not move or delete originals. It stores unencrypted previews, recognized text, notes, favorites and paths in the local `Graveyard data` folder next to the executable. Previous folders stay cached when you switch directories. Keep the app in a private, non-synced location. To clear all saved data, close the app and remove that cache folder. This also resets notes and favorites.
+The app reads pictures in place. It does not move or delete originals. It stores unencrypted previews, recognized text, notes, favorites and paths in `%LOCALAPPDATA%\Screenshot Graveyard\Graveyard data`. A source build keeps its own `Graveyard data` beside the executable. Use **Settings → Open data folder** to find the active cache.
+
+Previous folders stay cached when you switch directories. Keep the cache private. To clear all saved data, close the app and remove that cache folder. This also resets notes and favorites. To remove the packaged app as well, delete the downloaded EXE and the extracted `app-*` directory under `%LOCALAPPDATA%\Screenshot Graveyard`.
 
 Git tracks only the explicitly listed source, artwork and build files. Keep backups and personal images outside the repository.
