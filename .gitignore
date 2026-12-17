@@ -1,0 +1,13 @@
+# Keep generated previews, OCR data, backups and personal files out of Git.
+*
+!/.gitignore
+!/README.md
+!/App.cs
+!/FolderPicker.cs
+!/Interface.cs
+!/Library.cs
+!/Night.cs
+!/Viewer.cs
+!/app.manifest
+!/build.ps1
+!/ghost.ico
